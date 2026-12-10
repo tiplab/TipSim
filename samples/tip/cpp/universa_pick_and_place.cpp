@@ -1,4 +1,6 @@
-// UR5e 与 Universa 夹爪通过触觉反馈完成取放。
+// C++ port of samples/tip/python/Universa_pick_and_place.py: UR5e +
+// Universa触觉夹爪依次从盒子A抓取2钢球+2钢块, 放到盒子B, 用"tip.tactile.universa"插件
+// 传感器的合力做力闭合抓取控制
 
 #include "tactile_ros2.h"
 
@@ -7,14 +9,31 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cstdint>
+#include <exception>
 #include <GLFW/glfw3.h>
 #include <mujoco/mujoco.h>
 #include <string>
 #include <vector>
 
+#ifdef TIP_HAS_FILAMENT
+#define GLFW_EXPOSE_NATIVE_X11
+#include <GLFW/glfw3native.h>
+#include "filament_renderer.h"
+#endif
+
 namespace
 {
-    // GLFW 回调共享的可视化状态。
+    bool g_headless = false;
+#ifdef TIP_HAS_FILAMENT
+    bool g_use_filament = true;
+    std::unique_ptr<tip::FilamentRenderer> g_filament;
+#else
+    bool g_use_filament = false;
+#endif
+    bool g_vulkan = true;
+    // ---- GLFW/MuJoCo 可视化状态: 回调是纯 C 函数指针, 只能用全局变量存交互状态(跟
+    // rh56e2_hold_cylinder.cc 完全一样的搭法). ----
     mjModel    *g_model  = nullptr;
     mjData     *g_data   = nullptr;
     GLFWwindow *g_window = nullptr;
@@ -72,14 +91,26 @@ namespace
 
     void Render()
     {
+        if (g_headless) return;
         mjrRect viewport = { 0, 0, 0, 0 };
         glfwGetFramebufferSize(g_window, &viewport.width, &viewport.height);
+        if (viewport.width == 0 || viewport.height == 0) {
+            glfwPollEvents();
+            return;
+        }
         mjv_updateScene(g_model, g_data, &g_opt, nullptr, &g_cam, mjCAT_ALL, &g_scn);
-        mjr_render(viewport, &g_scn, &g_con);
-        glfwSwapBuffers(g_window);
+#ifdef TIP_HAS_FILAMENT
+        if (g_use_filament) g_filament->Render(g_scn, viewport);
+        else
+#endif
+        {
+            mjr_render(viewport, &g_scn, &g_con);
+            glfwSwapBuffers(g_window);
+        }
         glfwPollEvents();
     }
 
+    // ---- 场景常量(跟 Universa_pick_and_place.py 保持一致) ----
     constexpr int kRows = 10, kCols = 8;
     constexpr int kNumTaxels = kRows * kCols;
 
@@ -110,25 +141,28 @@ namespace
     // 夹爪竖直朝下(行主序 3x3)
     const double     kRDown[9] = { 1, 0, 0, 0, -1, 0, 0, 0, -1 };
 
-    // pinch 相对物体中心的抓取高度偏移（m）。
+    // 夹爪朝下闭合时, 两垫夹持中心在 pinch 正下方约 23mm(实测). 令 pinch 高于物心此值,
+    // 使闭合后夹持中心正落在物体中心。
     constexpr double kGraspLift = 0.043;
 
-    constexpr double kJointSpeed      = 0.0016; // 关节设定点步长（rad/step）
+    // ---- 运动平滑(关节空间 smoothstep 插值: 匀速缓入缓出, 消除到位处长时间蠕动) ----
+    constexpr double kJointSpeed      = 0.0016; // 关节设定点每步推进上限 (rad/step)
     constexpr int    kMoveMinSteps    = 240;
     constexpr int    kMoveMaxSteps    = 3000;
-    constexpr double kCarrySpeedScale = 3.0;   // 搬运阶段减速倍数
+    constexpr double kCarrySpeedScale = 3.0;   // CARRY(抓稳后水平搬运)专用减速倍数, 见 .py 里的说明
     constexpr int    kSettleMove      = 500;
-    constexpr double kArmVstop        = 0.02;  // 静止速度阈值（rad/s）
-    constexpr double kArmPosTol       = 0.004; // 到位容差（rad）
+    constexpr double kArmVstop        = 0.02;  // 判定"已静止"的关节速度阈 (rad/s)
+    constexpr double kArmPosTol       = 0.004; // 末尾到位容差 (rad)
     constexpr double kGripStep        = 0.1;   // 闭合每步增量 (0-255)
     constexpr double kGripMax         = 255.0;
-    constexpr double kMinGrip         = 10.0;  // 启用力判定的最小闭合量
+    constexpr double kMinGrip         = 10.0;  // 力判定前至少真正闭合到此(越过下降穿透瞬态)
     constexpr int    kSettleHold      = 300;
 
     const double kSlots[6][2] = {
         { -0.06, -0.06 }, { 0.0, -0.06 }, { 0.06, -0.06 }, { -0.06, 0.06 }, { 0.0, 0.06 }, { 0.06, 0.06 },
     };
 
+    // ---- 模型相关的下标, main() 里解析一次(等价于 .py 里的 ids()) ----
     struct Indices
     {
         int arm_qpos[kNumArmJoints];
@@ -174,7 +208,9 @@ namespace
 
     double TactileSum(const mjData *d, int adr) { return mju_sum(d->sensordata + adr, kNumTaxels); }
 
-    // 阻尼最小二乘 IK：仅调整六个臂关节，姿态矩阵采用行主序。
+    // ---- DLS IK: 求让 pinch 位到 target_pos 且姿态=R_des(行主序 3x3)的 6 个臂关节角.
+    // 只动臂关节, 用阻尼最小二乘迭代(跟 .py solve_ik 完全一样的算法), 6x6 线性解用 MuJoCo
+    // 自带的 Cholesky(mju_cholFactor/mju_cholSolve), 不需要额外的线性代数库. ----
     void SolveIK(const mjModel *m, mjData *ikd, const double target_pos[3], const double R_des[9],
                  const mjtNum *q_seed_full, double out_q[kNumArmJoints], int iters = 120)
     {
@@ -199,7 +235,7 @@ namespace
 
             mj_jacSite(m, ikd, jacp.data(), jacr.data(), g_idx.pinch_site);
 
-            // 雅可比前三行为位置、后三行为姿态，列按 arm_dof 排列。
+            // 6x6 臂关节雅可比: 行 0-2 = 位置, 行 3-5 = 姿态; 列 = 6 个臂关节(按 arm_dof 下标取)。
             double J[36]; // 行主序
             for (int c = 0; c < kNumArmJoints; ++c) {
                 int dof = g_idx.arm_dof[c];
@@ -231,13 +267,15 @@ namespace
             out_q[i] = ikd->qpos[g_idx.arm_qpos[i]];
     }
 
+    // ---- Robot: 跟 .py 里的 Robot 类等价, 持有 IK 用的临时 mjData 和当前夹爪目标. ----
     struct Robot
     {
         mjData *ikd  = nullptr;
         double  grip = 0.0;
     } g_robot;
 
-    // 每 15 步刷新窗口和触觉读数；窗口关闭时返回 false。
+    // 推进一步仿真; 每 15 步刷新一次窗口 + 打印一行触觉读数(等价于 .py Robot.step 里
+    // draw_every=15 的节流, 只是把 matplotlib 热力图换成终端打印)。返回窗口是否还开着。
     bool Step(const char *phase)
     {
         g_data->ctrl[g_idx.grip_act] = g_robot.grip;
@@ -251,7 +289,7 @@ namespace
             std::printf("\r%-20s L=%6.2fN  R=%6.2fN   \x1b[K", phase, gl, gr);
             std::fflush(stdout);
         }
-        return !glfwWindowShouldClose(g_window);
+        return g_headless || !glfwWindowShouldClose(g_window);
     }
 
     void SetArmTarget(const double q[kNumArmJoints])
@@ -260,7 +298,9 @@ namespace
             g_data->ctrl[g_idx.arm_act[i]] = q[i];
     }
 
-    // IK 配合 smoothstep 移动到目标；speed_scale > 1 时减速。
+    // IK 求目标关节角, 然后在关节空间用 smoothstep 缓入缓出插值推进设定点, 使运动匀速平滑、
+    // 无到位处长时间蠕动; 末尾短暂稳定到静止。speed_scale>1 把这一段步数等比拉长(更慢), 用于
+    // 抓着轻物体做长距离搬运时(见 kCarrySpeedScale)压低惯性滑移。
     bool MoveTo(const double pos[3], const double R_des[9], const char *phase, double speed_scale = 1.0)
     {
         double q0[kNumArmJoints], qg[kNumArmJoints], dq[kNumArmJoints];
@@ -279,13 +319,13 @@ namespace
         double q[kNumArmJoints];
         for (int i = 1; i <= n; ++i) {
             double t = static_cast<double>(i) / n;
-            double s = t * t * (3.0 - 2.0 * t); // smoothstep，起止速度为零
+            double s = t * t * (3.0 - 2.0 * t); // smoothstep: 起止速度为零, 无冲击
             for (int j = 0; j < kNumArmJoints; ++j)
                 q[j] = q0[j] + s * dq[j];
             SetArmTarget(q);
             if (!Step(phase)) return false;
         }
-        // 到位且速度足够小时结束稳定阶段。
+        // 到达终点设定点后稳定: 到位(误差小)且静止即提前结束。
         SetArmTarget(qg);
         for (int i = 0; i < kSettleMove; ++i) {
             if (!Step(phase)) return false;
@@ -308,7 +348,7 @@ namespace
         return true;
     }
 
-    // 闭合至少 kMinGrip，双侧合力各达目标一半或行程到上限后保持。
+    // 单调合拢: 先真正闭合到 kMinGrip(越过下降穿透瞬态), 再继续到触觉合力达目标, 然后保持。
     bool ForceClose(double target, const char *phase, double *out_force)
     {
         g_robot.grip = 0.0;
@@ -351,7 +391,7 @@ namespace
             const ObjectSpec& obj  = kObjects[idx];
             int               body = mj_name2id(g_model, mjOBJ_BODY, obj.name);
             mjtNum            op[3];
-            // 保存位置副本，避免随 mj_step 更新。
+            // 与 Python 的 xpos.copy() 一致, 保存坐标副本, 避免随 mj_step 更新。
             mju_copy3(op, g_data->xpos + 3 * body);
             char              tag[64];
             std::snprintf(tag, sizeof(tag), "%s (%d/%d)", obj.name, idx + 1, kNumObjects);
@@ -413,14 +453,74 @@ namespace
         }
         std::printf("\n\nplaced %d/%d objects into box B\n", placed, kNumObjects);
         mj_deleteData(g_robot.ikd);
+        g_robot.ikd = nullptr;
         return placed;
+    }
+
+    void Cleanup()
+    {
+#ifdef TIP_HAS_FILAMENT
+        g_filament.reset();
+#endif
+        if (g_window) {
+            mjv_freeScene(&g_scn);
+            if (!g_use_filament) mjr_freeContext(&g_con);
+            glfwDestroyWindow(g_window);
+            g_window = nullptr;
+        }
+        if (!g_headless) glfwTerminate();
+        if (g_robot.ikd) mj_deleteData(g_robot.ikd);
+        if (g_data) mj_deleteData(g_data);
+        if (g_model) mj_deleteModel(g_model);
+        g_robot.ikd = nullptr;
+        g_data = nullptr;
+        g_model = nullptr;
     }
 
 } // namespace
 
-int main()
+int main(int argc, char **argv)
+try
 {
-    // 插件必须先于模型加载。
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--headless") g_headless = true;
+        else if (arg == "--renderer" && i + 1 < argc) {
+            const std::string renderer = argv[++i];
+            if (renderer != "filament" && renderer != "classic") {
+                std::fprintf(stderr, "renderer 必须为 filament 或 classic\n");
+                return EXIT_FAILURE;
+            }
+            g_use_filament = renderer == "filament";
+        }
+        else if (arg == "--backend" && i + 1 < argc) {
+            const std::string backend = argv[++i];
+            if (backend != "vulkan" && backend != "opengl") {
+                std::fprintf(stderr, "backend 必须为 vulkan 或 opengl\n");
+                return EXIT_FAILURE;
+            }
+            g_vulkan = backend == "vulkan";
+        }
+        else if (arg == "--help" || arg == "-h") {
+            std::printf("Usage: %s [--headless] [--renderer filament|classic] "
+                        "[--backend vulkan|opengl]\n", argv[0]);
+            return EXIT_SUCCESS;
+        }
+        else {
+            std::fprintf(stderr, "未知参数: %s\n", argv[i]);
+            return EXIT_FAILURE;
+        }
+    }
+#ifndef TIP_HAS_FILAMENT
+    if (g_use_filament) {
+        std::fprintf(stderr, "请先配置 TIP_MUJOCO_FILAMENT_BUILD_DIR 并重新编译此示例\n");
+        return EXIT_FAILURE;
+    }
+#else
+    if (mj_version() != 3012000) mju_error("Filament scene bridge requires MuJoCo 3.12.0");
+#endif
+    // 加载插件: 必须在加载模型之前做, 否则模型里的 <extension><plugin
+    // plugin="tip.tactile.universa"/> 会解析失败。
     const char *so_env  = std::getenv("TIP_UNIVERSA_PLUGIN");
     std::string so_path = so_env ? so_env : std::string(TIP_LIB_DIR) + "/libtip_tactile_universa.so";
     mj_loadPluginLibrary(so_path.c_str());
@@ -434,7 +534,7 @@ int main()
     g_data = mj_makeData(g_model);
     ResolveIndices(g_model);
 
-    // 右、左指分别对应 right_hand / left_hand 的 tactile_54。
+    // ROS2 触觉发布: 两指分别对应右/左手的拇指指尖通道(跟 Python 版/目标系统命名一致)。
     tip::TactileRos2Publisher ros2_pub(
         g_model, g_data,
         {
@@ -442,31 +542,52 @@ int main()
             { "/observation/left_hand/tactile_54", "left_finger_tactile", kRows, kCols },
         });
 
-    if (!glfwInit()) mju_error("GLFW 初始化失败");
-    g_window = glfwCreateWindow(1200, 900, "Universa pick and place", nullptr, nullptr);
-    glfwMakeContextCurrent(g_window);
-    glfwSwapInterval(1);
+    // 打开 GLFW 3D 窗口(跟 rh56e2_hold_cylinder.cc 一样的最小可视化搭法)。
+    if (!g_headless) {
+        if (!glfwInit()) mju_error("GLFW 初始化失败");
+        if (g_use_filament) glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
+        g_window = glfwCreateWindow(1200, 900,
+            g_use_filament ? "Universa pick and place - Filament" : "Universa pick and place - Classic",
+            nullptr, nullptr);
+        if (!g_window) mju_error("无法创建 GLFW 窗口");
+        if (!g_use_filament) {
+            glfwMakeContextCurrent(g_window);
+            glfwSwapInterval(1);
+        }
 
-    mjv_defaultFreeCamera(g_model, &g_cam);
-    mjv_defaultOption(&g_opt);
-    mjv_defaultScene(&g_scn);
-    mjr_defaultContext(&g_con);
-    mjv_makeScene(g_model, &g_scn, 2000);
-    mjr_makeContext(g_model, &g_con, mjFONTSCALE_150);
+        mjv_defaultFreeCamera(g_model, &g_cam);
+        mjv_defaultOption(&g_opt);
+        mjv_defaultScene(&g_scn);
+        mjv_makeScene(g_model, &g_scn, 2000);
+#ifdef TIP_HAS_FILAMENT
+        if (g_use_filament) {
+            void* native_window = reinterpret_cast<void*>(
+                static_cast<std::uintptr_t>(glfwGetX11Window(g_window)));
+            g_filament = std::make_unique<tip::FilamentRenderer>(g_model, native_window, g_vulkan);
+        }
+        else
+#endif
+        {
+            mjr_defaultContext(&g_con);
+            mjr_makeContext(g_model, &g_con, mjFONTSCALE_150);
+            std::printf("[render] MuJoCo=%s renderer=classic backend=opengl\n", mj_versionString());
+        }
 
-    glfwSetMouseButtonCallback(g_window, MouseButton);
-    glfwSetCursorPosCallback(g_window, MouseMove);
-    glfwSetScrollCallback(g_window, Scroll);
+        glfwSetMouseButtonCallback(g_window, MouseButton);
+        glfwSetCursorPosCallback(g_window, MouseMove);
+        glfwSetScrollCallback(g_window, Scroll);
+    }
 
     std::printf("UR5e 工业取放(关掉 3D 窗口结束)……\n");
-    PickPlace();
+    const int placed = PickPlace();
 
     ros2_pub.Stop();
-    mjv_freeScene(&g_scn);
-    mjr_freeContext(&g_con);
-    glfwDestroyWindow(g_window);
-    glfwTerminate();
-    mj_deleteData(g_data);
-    mj_deleteModel(g_model);
-    return EXIT_SUCCESS;
+    Cleanup();
+    return g_headless && placed != kNumObjects ? EXIT_FAILURE : EXIT_SUCCESS;
+}
+catch (const std::exception& error)
+{
+    std::fprintf(stderr, "universa_pick_and_place: %s\n", error.what());
+    Cleanup();
+    return EXIT_FAILURE;
 }

@@ -1,0 +1,245 @@
+<mujoco model="universa_grasp_cloth">
+  <compiler angle="radian" autolimits="true" meshdir="../assets" texturedir="../assets"/>
+  <option gravity="0 0 -9.81" timestep="0.001" integrator="discrete" solver="Newton"
+          cone="elliptic" impratio="10" jacobian="sparse" iterations="30" tolerance="1e-10"/>
+  <visual>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.8 0.8 0.8" specular="0.3 0.3 0.3"/>
+  </visual>
+
+  <statistic center="0.02 0 0.20" extent="0.5"/>
+
+  <extension>
+    <plugin plugin="tip.tactile.universa"/>
+  </extension>
+
+  <default>
+    <default class="2f85">
+      <mesh scale="0.001 0.001 0.001"/>
+      <general biastype="affine"/>
+      <joint axis="1 0 0"/>
+      <default class="driver">
+        <joint range="0 0.8" armature="0.005" damping="0.1" limited="true" solimplimit="0.95 0.99 0.001" solreflimit="0.005 1"/>
+      </default>
+      <default class="follower">
+        <joint range="-0.872664 0.872664" armature="0.001" pos="0 -0.018 0.0065" solimplimit="0.95 0.99 0.001" solreflimit="0.005 1"/>
+      </default>
+      <default class="spring_link">
+        <joint range="-0.29670597283 0.8" armature="0.001" stiffness="0.05" springref="2.62" damping="0.00125"/>
+      </default>
+      <default class="coupler">
+        <joint range="-1.57 0" armature="0.001" solimplimit="0.95 0.99 0.001" solreflimit="0.005 1" stiffness="500"/>
+      </default>
+      <default class="visual2">
+        <geom type="mesh" contype="0" conaffinity="0" group="2"/>
+      </default>
+      <default class="collision2">
+        <geom type="mesh" contype="1" conaffinity="1" condim="4" friction="10 0.1 0.1" solref="0.005 0.95" solimp="0.99 0.999 0.001" group="3"/>
+      </default>
+    </default>
+  </default>
+
+  <asset>
+    <material name="metal" rgba="0.72 0.74 0.77 1" metallic="0.82" roughness="0.28" specular="0.6" shininess="0.5"/>
+    <material name="silicone_vis" rgba="0.12 0.12 0.13 1" metallic="0.0" roughness="0.85"/>
+    <material name="gray" rgba="0.4627 0.4627 0.4627 1" metallic="0.65" roughness="0.35" specular="0.45" shininess="0.4"/>
+    <material name="black" rgba="0.10 0.10 0.11 1" metallic="0.5" roughness="0.42" specular="0.35" shininess="0.3"/>
+    <texture name="studio_environment" type="2d" file="../assets/jelly_stage/studio_daylight_ibl.ktx"/>
+    <material name="factory_floor_mat" rgba="0.35 0.36 0.38 1" reflectance="0.10" specular="0.3" shininess="0.2"/>
+    <material name="stand_mat" rgba="0.5 0.52 0.55 1"/>
+    <texture name="texcloth" type="2d" file="flex/cloth.png"/>
+    <texture name="texcloth_normal" type="2d" file="flex/cloth_normal.png"/>
+    <texture name="texcloth_rough" type="2d" file="flex/cloth_roughness.png"/>
+    <material name="cloth_mat" texrepeat="1 1" metallic="0.0" roughness="0.9" specular="0.0">
+      <layer role="rgb" texture="texcloth"/>
+      <layer role="normal" texture="texcloth_normal"/>
+      <layer role="roughness" texture="texcloth_rough"/>
+    </material>
+
+    <mesh class="2f85" file="univesa_gripper/base_mount.stl"/>
+    <mesh class="2f85" file="univesa_gripper/base.stl"/>
+    <mesh class="2f85" file="univesa_gripper/driver.stl"/>
+    <mesh class="2f85" file="univesa_gripper/coupler.stl"/>
+    <mesh class="2f85" file="univesa_gripper/follower.stl"/>
+    <mesh class="2f85" file="univesa_gripper/spring_link.stl"/>
+
+    <mesh name="gripper_end"   file="univesa_gripper/Finger2.stl"        scale="0.001 0.001 0.001"/>
+    <mesh name="silicone"      file="univesa_gripper/silicone2.stl"      scale="0.001 0.001 0.001"/>
+    <mesh name="silicone_hull" file="univesa_gripper/silicone_hull2.stl" scale="0.001 0.001 0.002"/>
+  </asset>
+
+  <worldbody>
+    <light name="studio_environment_light" type="image" texture="studio_environment" intensity="28000"/>
+    <light name="studio_key" type="directional" intensity="45000" diffuse="1 1 1" pos="0.4 0.3 2.5" dir="-0.3 -0.2 -1"/>
+    <light name="studio_fill" type="directional" intensity="22000" diffuse="0.92 0.96 1" pos="-0.6 0.4 1.8" dir="0.6 -0.3 -0.7" castshadow="false"/>
+    <light name="studio_front" type="directional" intensity="28000" diffuse="0.97 0.99 1" pos="0 -0.8 1.5" dir="0 1 -0.3" castshadow="false"/>
+    <geom name="floor" type="plane" size="1 1 0.1" material="factory_floor_mat" contype="7" conaffinity="7"/>
+
+    <geom name="cloth_table" type="box" size="0.055 0.06 0.01" pos="-0.085 0 0.14"
+          material="stand_mat" contype="4" conaffinity="4" friction="0.5 0.01 0.001" solref="0.002 1" solimp="0.99 0.999 0.001"/>
+    <geom name="cloth_table_left" type="box" size="0.005 0.019 0.01" pos="-0.025 -0.041 0.14"
+          material="stand_mat" contype="4" conaffinity="4" friction="0.5 0.01 0.001" solref="0.002 1" solimp="0.99 0.999 0.001"/>
+    <geom name="cloth_table_right" type="box" size="0.005 0.019 0.01" pos="-0.025 0.041 0.14"
+          material="stand_mat" contype="4" conaffinity="4" friction="0.5 0.01 0.001" solref="0.002 1" solimp="0.99 0.999 0.001"/>
+    <geom name="table_leg" type="box" size="0.008 0.04 0.07" pos="-0.10 0 0.07"
+          material="stand_mat" contype="4" conaffinity="4" solref="0.002 1" solimp="0.99 0.999 0.001"/>
+
+    <body name="gripper_mount" pos="0.167 0 0.150">
+      <joint name="lift_joint" type="slide" axis="0 0 1" range="0 0.15" damping="8" armature="0.02"/>
+      <body name="2f85_base" quat="0 0.70710678 0 -0.70710678" childclass="2f85">
+      <geom class="visual2" mesh="base_mount" material="black"/>
+      <geom class="collision2" mesh="base_mount"/>
+      <body name="gripper_base" pos="0 0 0.0038" quat="1 0 0 -1">
+        <inertial mass="0.777441" pos="0 -2.70394e-05 0.0354675" quat="1 -0.00152849 0 0"
+          diaginertia="0.000260285 0.000225381 0.000152708"/>
+        <geom class="visual2" mesh="base" material="black"/>
+        <geom class="collision2" mesh="base"/>
+        <site name="pinch" pos="0 0 0.145" type="sphere" group="5" rgba="0.9 0.9 0.9 1" size="0.005"/>
+
+        <body name="right_driver" pos="0 0.0306011 0.054904">
+          <inertial mass="0.00899563" pos="2.96931e-12 0.0177547 0.00107314" quat="0.681301 0.732003 0 0"
+            diaginertia="1.72352e-06 1.60906e-06 3.22006e-07"/>
+          <joint name="right_driver_joint" class="driver"/>
+          <geom class="visual2" mesh="driver" material="gray"/>
+          <geom class="collision2" mesh="driver"/>
+          <body name="right_coupler" pos="0 0.0315 -0.0041">
+            <inertial mass="0.0140974" pos="0 0.00301209 0.0232175" quat="0.705636 -0.0455904 0.0455904 0.705636"
+              diaginertia="4.16206e-06 3.52216e-06 8.88131e-07"/>
+            <joint name="right_coupler_joint" class="coupler"/>
+            <geom class="visual2" mesh="coupler" material="black"/>
+            <geom class="collision2" mesh="coupler"/>
+          </body>
+        </body>
+        <body name="right_spring_link" pos="0 0.0132 0.0609">
+          <inertial mass="0.0221642" pos="-8.65005e-09 0.0181624 0.0212658" quat="0.663403 -0.244737 0.244737 0.663403"
+            diaginertia="8.96853e-06 6.71733e-06 2.63931e-06"/>
+          <joint name="right_spring_link_joint" class="spring_link"/>
+          <geom class="visual2" mesh="spring_link" material="black"/>
+          <geom class="collision2" mesh="spring_link"/>
+          <body name="right_follower" pos="0 0.055 0.0375">
+            <inertial mass="0.0125222" pos="0 -0.011046 0.0124786" quat="1 0.1664 0 0"
+              diaginertia="2.67415e-06 2.4559e-06 6.02031e-07"/>
+            <joint name="right_follower_joint" class="follower"/>
+            <geom class="visual2" mesh="follower" material="black"/>
+            <geom class="collision2" mesh="follower"/>
+            <body name="right_finger" pos="0.014 -0.016046172 0.018608319"
+                  xyaxes="0 -0.012217001 0.999925370 -1 0 0">
+              <geom name="right_finger_tip" class="visual2" mesh="gripper_end" material="metal"/>
+              <geom class="visual2" mesh="gripper_end"/>
+
+              <body name="right_finger_pad" pos="0 0 0">
+                <geom name="right_silicone_visual" type="mesh" mesh="silicone" mass="0"
+                      contype="0" conaffinity="0" group="0" rgba="0.06 0.06 0.07 1"/>
+                <geom name="right_finger_silicone" type="mesh" mesh="silicone_hull" mass="0.02" pos="0.0 0.0 -0.01" euler="0 -0.05 0"
+                      contype="2" conaffinity="2" rgba="0.10 0.10 0.12 1" group="3"/>
+                <site name="right_tactile_site" pos="0.0372 0.014386 0.008639" xyaxes="0.042705 0.000016 0.999088 0 1 -0.000016" size="0.001" group="5"/>
+              </body>
+            </body>
+          </body>
+        </body>
+
+        <body name="left_driver" pos="0 -0.0306011 0.054904" quat="0 0 0 1">
+          <inertial mass="0.00899563" pos="0 0.0177547 0.00107314" quat="0.681301 0.732003 0 0"
+            diaginertia="1.72352e-06 1.60906e-06 3.22006e-07"/>
+          <joint name="left_driver_joint" class="driver"/>
+          <geom class="visual2" mesh="driver" material="gray"/>
+          <geom class="collision2" mesh="driver"/>
+          <body name="left_coupler" pos="0 0.0315 -0.0041">
+            <inertial mass="0.0140974" pos="0 0.00301209 0.0232175" quat="0.705636 -0.0455904 0.0455904 0.705636"
+              diaginertia="4.16206e-06 3.52216e-06 8.88131e-07"/>
+            <joint name="left_coupler_joint" class="coupler"/>
+            <geom class="visual2" mesh="coupler" material="black"/>
+            <geom class="collision2" mesh="coupler"/>
+          </body>
+        </body>
+        <body name="left_spring_link" pos="0 -0.0132 0.0609" quat="0 0 0 1">
+          <inertial mass="0.0221642" pos="-8.65005e-09 0.0181624 0.0212658" quat="0.663403 -0.244737 0.244737 0.663403"
+            diaginertia="8.96853e-06 6.71733e-06 2.63931e-06"/>
+          <joint name="left_spring_link_joint" class="spring_link"/>
+          <geom class="visual2" mesh="spring_link" material="black"/>
+          <geom class="collision2" mesh="spring_link"/>
+          <body name="left_follower" pos="0 0.055 0.0375">
+            <inertial mass="0.0125222" pos="0 -0.011046 0.0124786" quat="1 0.1664 0 0"
+              diaginertia="2.67415e-06 2.4559e-06 6.02031e-07"/>
+            <joint name="left_follower_joint" class="follower"/>
+            <geom class="visual2" mesh="follower" material="black"/>
+            <geom class="collision2" mesh="follower"/>
+            <body name="left_finger" pos="0.014 -0.015271377 0.018806880"
+                  xyaxes="0 -0.033155178 0.999450216 -1 0 0">
+              <geom name="left_finger_tip" class="visual2" mesh="gripper_end" material="metal"/>
+              <geom class="visual2" mesh="gripper_end"/>
+
+              <body name="left_finger_pad" pos="0 0 0">
+                <geom name="left_silicone_visual" type="mesh" mesh="silicone" mass="0"
+                      contype="0" conaffinity="0" group="0" rgba="0.06 0.06 0.07 1"/>
+                <geom name="left_finger_silicone" type="mesh" mesh="silicone_hull" mass="0.02" pos="0.0 0.0 -0.01" euler="0 -0.05 0"
+                      contype="2" conaffinity="2" rgba="0.10 0.10 0.12 1" group="3"/>
+                <site name="left_tactile_site" pos="0.0372 0.014386 0.008639" xyaxes="0.042705 0.000016 0.999088 0 1 -0.000016" size="0.001" group="5"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      </body>
+    </body>
+
+
+    <flexcomp type="grid" name="cloth" dim="2" count="13 9 1" spacing="0.008 0.008 0.008"
+              pos="-0.043 0 0.151" mass="0.002" radius="0.0005" material="cloth_mat">
+      <contact selfcollide="auto" contype="6" conaffinity="6" condim="6"
+               friction="2.0 0.01 0.001" solref="0.005 1" solimp="0.99 0.999 0.001"/>
+      <edge damping="0.02" equality="true"/>
+      <elasticity young="500000" poisson="0.3" thickness="0.001" elastic2d="bend" damping="0.001"/>
+    </flexcomp>
+  </worldbody>
+
+  <contact>
+    <exclude body1="gripper_base" body2="left_driver"/>
+    <exclude body1="gripper_base" body2="right_driver"/>
+    <exclude body1="gripper_base" body2="left_spring_link"/>
+    <exclude body1="gripper_base" body2="right_spring_link"/>
+    <exclude body1="right_coupler" body2="right_follower"/>
+    <exclude body1="left_coupler" body2="left_follower"/>
+    <exclude body1="left_finger" body2="right_finger"/>
+    <exclude body1="left_finger_pad" body2="right_finger_pad"/>
+    <exclude body1="left_finger" body2="right_finger_pad"/>
+    <exclude body1="right_finger" body2="left_finger_pad"/>
+  </contact>
+
+  <tendon>
+    <fixed name="split">
+      <joint joint="right_driver_joint" coef="0.5"/>
+      <joint joint="left_driver_joint" coef="0.5"/>
+    </fixed>
+  </tendon>
+
+  <equality>
+    <connect anchor="0 0 0" body1="right_follower" body2="right_coupler" solimp="0.95 0.99 0.001" solref="0.005 1"/>
+    <connect anchor="0 0 0" body1="left_follower" body2="left_coupler" solimp="0.95 0.99 0.001" solref="0.005 1"/>
+    <joint joint1="right_driver_joint" joint2="left_driver_joint" polycoef="0 1 0 0 0" solimp="0.95 0.99 0.001" solref="0.005 1"/>
+  </equality>
+
+  <actuator>
+    <general class="2f85" name="fingers_actuator" tendon="split" forcerange="-1 1" ctrlrange="0 255"
+      gainprm="0.3137255 0 0" biasprm="0 -100 -10"/>
+    <position name="lift_actuator" joint="lift_joint" ctrlrange="0 0.15" kp="800" kv="40" forcerange="-50 50"/>
+  </actuator>
+
+  <sensor>
+    <plugin name="right_finger_tactile" plugin="tip.tactile.universa" objtype="site" objname="right_tactile_site">
+      <config key="full_scale" value="5.0"/>
+      <config key="accuracy" value="0"/>
+      <config key="repeatability" value="0"/>
+      <config key="hysteresis_loop" value="0"/>
+      <config key="seed" value="42"/>
+      <config key="trigger_force" value="0.005"/>
+    </plugin>
+    <plugin name="left_finger_tactile" plugin="tip.tactile.universa" objtype="site" objname="left_tactile_site">
+      <config key="full_scale" value="5.0"/>
+      <config key="accuracy" value="0"/>
+      <config key="repeatability" value="0"/>
+      <config key="hysteresis_loop" value="0"/>
+      <config key="seed" value="42"/>
+      <config key="trigger_force" value="0.005"/>
+    </plugin>
+  </sensor>
+</mujoco>

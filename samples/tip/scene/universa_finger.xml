@@ -2,6 +2,9 @@
   <compiler angle="radian" autolimits="true" meshdir="../assets"/>
   <option gravity="0 0 -9.81" timestep="0.001" integrator="implicitfast" solver="Newton"
           cone="elliptic" impratio="10" iterations="100" tolerance="1e-10"/>
+  <visual>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.8 0.8 0.8" specular="0.3 0.3 0.3"/>
+  </visual>
 
   <extension>
     <plugin plugin="tip.tactile.universa"/>
@@ -33,14 +36,21 @@
   </default>
 
   <asset>
+    <texture name="violet_sky" type="skybox" builtin="gradient"
+        rgb1="0.035 0.025 0.085" rgb2="0.12 0.075 0.22" width="512" height="3072"/>
+    <texture name="checker_floor" type="2d" builtin="checker"
+        rgb1="0.085 0.060 0.145" rgb2="0.100 0.072 0.170" width="512" height="512"/>
+    <material name="floor_mat" texture="checker_floor" texrepeat="50 50"
+        reflectance="0.03" specular="0.15" shininess="0.15"/>
     <material name="factory_floor_mat" rgba="0.35 0.36 0.38 1" reflectance="0.10" specular="0.3" shininess="0.2"/>
-    <material name="metal" rgba="0.58 0.58 0.58 1"/>
-    <material name="silicone_vis" rgba="0.1882 0.1882 0.1882 1"/>
+    <material name="metal" rgba="0.72 0.74 0.77 1" metallic="0.82" roughness="0.28" specular="0.6" shininess="0.5"/>
+    <material name="silicone_vis" rgba="0.12 0.12 0.13 1" metallic="0.0" roughness="0.85"/>
+    <texture name="studio_environment" type="2d" file="../assets/jelly_stage/studio_daylight_ibl.ktx"/>
     <material name="box_mat" rgba="0.75 0.35 0.15 1"/>
 
-    <mesh name="gripper_end"   file="univesa_gripper/Finger.stl"        scale="0.001 0.001 0.001"/>
-    <mesh name="silicone"      file="univesa_gripper/silicone.stl"      scale="0.001 0.001 0.001"/>
-    <mesh name="silicone_hull" file="univesa_gripper/silicone_hull.stl" scale="0.001 0.001 0.002"/>
+    <mesh name="gripper_end"   file="univesa_gripper/Finger2.stl"        scale="0.001 0.001 0.001"/>
+    <mesh name="silicone"      file="univesa_gripper/silicone2.stl"      scale="0.001 0.001 0.001"/>
+    <mesh name="silicone_hull" file="univesa_gripper/silicone_hull2.stl" scale="0.001 0.001 0.002"/>
 
     <mesh name="probe_nut_hull0" file="screw_nut/M3_HEX_NUT_hull0.stl" scale="0.003 0.003 0.003"/>
     <mesh name="probe_nut_hull1" file="screw_nut/M3_HEX_NUT_hull1.stl" scale="0.003 0.003 0.003"/>
@@ -60,9 +70,11 @@
   </asset>
 
   <worldbody>
-    <light diffuse="1 1 1" pos="0 0 2.5" dir="0 0 -1" directional="true"/>
-    <light diffuse="0.5 0.5 0.5" pos="1.5 0 1.5" dir="-1 0 -1" directional="true"/>
-    <geom name="floor" type="plane" size="4 4 0.1" material="factory_floor_mat" contype="1" conaffinity="1"/>
+    <light name="studio_environment_light" type="image" texture="studio_environment" intensity="28000"/>
+    <light name="studio_key" type="directional" intensity="45000" diffuse="1 1 1" pos="0 0 0.5" dir="0 0 -1"/>
+    <light name="studio_fill" type="directional" intensity="24000" diffuse="0.92 0.96 1" pos="0.05 -0.15 0.15" dir="-0.2 1 -0.6" castshadow="false"/>
+    <light name="studio_front" type="directional" intensity="28000" diffuse="0.97 0.99 1" pos="-0.08 0.10 0.12" dir="1 -0.6 -0.5" castshadow="false"/>
+    <geom name="floor" type="plane" size="4 4 0.1" material="floor_mat" contype="1" conaffinity="1"/>
     <body name="probe" pos="0.035386 0.015 0.024063" gravcomp="1">
       <joint name="probe_z" type="slide" axis="0 0 1" damping="0.001"/>
       <geom name="probe_geom" class="probe_sphere"/>
@@ -88,10 +100,10 @@
       <config key="coords" value="-8.75 -11.25 -6.25 -11.25 -3.75 -11.25 -1.25 -11.25 1.25 -11.25 3.75 -11.25 6.25 -11.25 8.75 -11.25 -8.75 -8.75 -6.25 -8.75 -3.75 -8.75 -1.25 -8.75 1.25 -8.75 3.75 -8.75 6.25 -8.75 8.75 -8.75 -8.75 -6.25 -6.25 -6.25 -3.75 -6.25 -1.25 -6.25 1.25 -6.25 3.75 -6.25 6.25 -6.25 8.75 -6.25 -8.75 -3.75 -6.25 -3.75 -3.75 -3.75 -1.25 -3.75 1.25 -3.75 3.75 -3.75 6.25 -3.75 8.75 -3.75 -8.75 -1.25 -6.25 -1.25 -3.75 -1.25 -1.25 -1.25 1.25 -1.25 3.75 -1.25 6.25 -1.25 8.75 -1.25 -8.75 1.25 -6.25 1.25 -3.75 1.25 -1.25 1.25 1.25 1.25 3.75 1.25 6.25 1.25 8.75 1.25 -8.75 3.75 -6.25 3.75 -3.75 3.75 -1.25 3.75 1.25 3.75 3.75 3.75 6.25 3.75 8.75 3.75 -8.75 6.25 -6.25 6.25 -3.75 6.25 -1.25 6.25 1.25 6.25 3.75 6.25 6.25 6.25 8.75 6.25 -8.75 8.75 -6.25 8.75 -3.75 8.75 -1.25 8.75 1.25 8.75 3.75 8.75 6.25 8.75 8.75 8.75 -8.75 11.25 -6.25 11.25 -3.75 11.25 -1.25 11.25 1.25 11.25 3.75 11.25 6.25 11.25 8.75 11.25"/>
       <config key="full_scale" value="30"/>
       <config key="accuracy" value="1.0"/>
-      <config key="repeatability" value="0.7"/>
+      <config key="repeatability" value="1.5"/>
       <config key="trigger_force" value="0.05"/>
-      <config key="hysteresis_loop" value="0.5"/>
-      <config key="hysteresis_asymmetry" value="1.2"/>
+      <config key="hysteresis_loop" value="1.0"/>
+      <config key="hysteresis_asymmetry" value="1.0"/>
       <config key="seed" value="1"/>
     </plugin>
   </sensor>

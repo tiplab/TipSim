@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
-"""RH56E2 循环抓握圆柱体，读取 17 个触觉表面并发布 12 路 ROS2 数据。"""
+"""
+loong 触觉插件的完整示例：加载 samples/inspire/scene/rh56e2_hold_cylinder.xml（手 + 17 个表面的触觉阵列 +
+一个待抓取的圆柱体），驱动手指屈曲执行器完成抓握/松开圆柱体的循环，同时读取 17 个表面的触觉，
+将每指 zd/zj 拼接后发到原 zj 的 ROS2 topic 上，共发布 12 路。
+
+用法：
+  python rh56e2_hold_cylinder.py
+"""
+import argparse
 import os
 import sys
 import numpy as np
 import mujoco
-from mujoco import viewer as mjviewer
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.normpath(os.path.join(_HERE, "..", "..", ".."))
 sys.path.insert(0, os.path.join(_REPO_ROOT, "samples", "common"))
 from tactile_ros2 import TactileRos2Publisher  # noqa: E402
+from tactile_viewer import TactileViewer, add_renderer_args  # noqa: E402
 _SO = os.environ.get("TIP_LOONG_PLUGIN") or os.path.join(_REPO_ROOT, "lib", "libtip_tactile_loong.so")
 _MODEL = os.path.join(_REPO_ROOT, "samples", "inspire", "scene", "rh56e2_hold_cylinder.xml")
 
@@ -20,7 +28,8 @@ GRASP_ACTUATORS = [
     "dmz_jd_actuator",
 ]
 
-# 触觉表面阵列尺寸，与场景 XML 保持一致。
+# 表面 key -> (rows, cols)：loong 传感器的 size=rows*cols 是从 taxels/*.xml 里数出来的触点总数,
+# 跟 rh56e2_hold_cylinder.py 里的 SURFACE_SHAPES 完全一样。
 SURFACE_SHAPES = {
     "zhangxin_touch_face": (8, 14),
     "sz_zj_touch_face": (12, 8), "zz_zj_touch_face": (12, 8),
@@ -32,6 +41,8 @@ SURFACE_SHAPES = {
     "wmz_zd_touch_face": (3, 3), "xmz_zd_touch_face": (3, 3), "dmz_zd_touch_face": (3, 3),
 }
 
+# 触觉热力图窗口的友好名 + 手形排布：每列一根手指(拇/食/中/无名/小)，从上到下 指端/指尖/
+# 指腹，末行是拇指指中 + 横跨全宽的掌心。
 SURF_LABEL = {
     "zhangxin_touch_face": "Palm",
     "dmz_zd_touch_face": "Thumb end",  "dmz_zj_touch_face": "Thumb tip",
@@ -49,7 +60,7 @@ MOSAIC = [
     ["dmz_zz_touch_face", PALM, PALM, PALM, PALM],
 ]
 
-# 触觉表面到 ROS2 话题后缀的映射。
+# 表面 key -> ROS2 topic 后缀，跟 rh56e2_hold_cylinder.py 完全一样。
 TACTILE_TOPIC_ID = {
     "zhangxin_touch_face": "61",
     "dmz_zj_touch_face": "52", "dmz_zf_touch_face": "54",
@@ -76,10 +87,12 @@ def tactile_ros2_topics(surf):
 
 
 STEPS = 3000       # 抓取/松开各跑多少个物理步
-TARGET = -1.3         # 手指屈曲目标角（rad）
+TARGET = -1.3         # 手指屈曲目标角 (rad)，前 60% 步数内从 0 线性加载到这个值
 
 def surface_index(m):
-    """返回触觉表面到 (adr, dim, rows, cols) 的映射。"""
+    """在已编译模型里找出所有 loong 触觉传感器，返回 {表面 key: (adr, dim, rows, cols)}。
+    sensor 名字规则还是 "{surface}_tactile"，所以这个函数、以及上面的
+    SURFACE_SHAPES/SURF_LABEL/MOSAIC/TACTILE_TOPIC_ID 都不需要改。"""
     out = {}
     for i in range(m.nsensor):
         name = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_SENSOR, i)
@@ -96,7 +109,7 @@ def surface_index(m):
 
 
 def report(d, surf, title):
-    """打印各表面的触觉统计并返回全手合力。"""
+    """把当前这一帧每个表面的合力/峰值/激活触点数打印到终端，返回全手合力。"""
     print(f"\n===== {title} =====")
     grand = 0.0
     for key, (adr, dim, rows, cols) in surf.items():
@@ -110,23 +123,39 @@ def report(d, surf, title):
 
 
 def main():
-    # 插件必须先于模型加载。
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_renderer_args(parser)
+    args = parser.parse_args()
+
+    # 1) 加载插件：__attribute__((constructor)) 自动注册 tip.tactile.loong,
+    #    必须在 from_xml_path 之前做。
     mujoco.mj_loadPluginLibrary(_SO)
 
+    # 2) 加载模型：rh56e2_hold_cylinder.xml, 每个 site 下面是一个真实碰撞网格软体。
     m = mujoco.MjModel.from_xml_path(_MODEL)
     d = mujoco.MjData(m)
 
-    # 关节下限对应拇指张开姿态。
+    # 大拇指初始角度设为张开状态：dmz_jd_joint 的活动范围两端里，range[0]（关节下限）
+    # 对应大拇指往外张开、远离掌心/食指的那一端（range[1]=0 则是相对收拢的一端）。
     dmz_jd_jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, "dmz_jd_joint")
     d.qpos[m.jnt_qposadr[dmz_jd_jid]] = m.jnt_range[dmz_jd_jid][0]
 
     mujoco.mj_forward(m, d)
 
+    # 3) 索引传感器 + 执行器。
     surf = surface_index(m)
     act_ids = {a: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, a) for a in GRASP_ACTUATORS}
     ros2_pub = TactileRos2Publisher(m, d, tactile_ros2_topics(surf))
 
-    viewer = mjviewer.launch_passive(m, d, show_left_ui=False, show_right_ui=False)
+    # 4) 打开 MuJoCo 3D 窗口。
+    viewer = TactileViewer(
+        m,
+        d,
+        renderer=args.renderer,
+        backend=args.backend,
+        title="RH56E2 hold cylinder",
+        model_path=_MODEL,
+    )
 
     def run_phase(target_start, target_end, phase_name):
         for step in range(STEPS):
@@ -135,27 +164,30 @@ def main():
             for i in act_ids.values():
                 d.ctrl[i] = angle
             mujoco.mj_step(m, d)
-            if not viewer.is_running():
+            if not viewer.alive():
                 return False
-            viewer.sync()
+            viewer.update()
         return True
 
-    # 循环抓握与松开，关闭窗口后退出。
-    report(d, surf, "初始（未接触）")
-    cycle = 0
-    while viewer.is_running():
-        cycle += 1
-        if not run_phase(0.0, TARGET, f"grasping (cycle {cycle})"):
-            break
-        grasp_force = report(d, surf, f"抓取中 (cycle {cycle})")
-        print("[结论]", "抓取时检测到触觉合力，读数正常。" if grasp_force > 0.1 else
-              "抓取时未检测到接触力——可能需调 cylinder 位置或屈曲目标角。")
-        if not run_phase(TARGET, 0.0, f"releasing (cycle {cycle})"):
-            break
-        report(d, surf, f"松手后 (cycle {cycle})")
-
-    ros2_pub.stop()
-    viewer.close()
+    # 6) 主循环：缓慢抓握 -> 缓慢松开，一直循环，直到手动关掉 3D 窗口为止。
+    try:
+        report(d, surf, "初始（未接触）")
+        cycle = 0
+        while viewer.alive():
+            cycle += 1
+            if not run_phase(0.0, TARGET, f"grasping (cycle {cycle})"):
+                break
+            grasp_force = report(d, surf, f"抓取中 (cycle {cycle})")
+            print("[结论]", "抓取时检测到触觉合力，读数正常。" if grasp_force > 0.1 else
+                  "抓取时未检测到接触力——可能需调 cylinder 位置或屈曲目标角。")
+            if not run_phase(TARGET, 0.0, f"releasing (cycle {cycle})"):
+                break
+            report(d, surf, f"松手后 (cycle {cycle})")
+    except StopIteration:
+        pass
+    finally:
+        ros2_pub.stop()
+        viewer.close()
 
 
 if __name__ == "__main__":

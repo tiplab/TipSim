@@ -2,9 +2,21 @@
 
 <h1 align="center">TipSim</h1>
 
+<p align="center">
+  <a href="https://github.com/embosenx/TipSim/releases"><img src="https://img.shields.io/badge/version-v1.0.1-blue.svg" alt="Version v1.0.1"></a>
+  <img src="https://img.shields.io/badge/MuJoCo-3.9.0--3.16.0-green.svg" alt="MuJoCo 3.9.0-3.16.0">
+  <img src="https://img.shields.io/badge/ROS2-Jazzy%20%2F%20Humble-orange.svg" alt="ROS2">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey.svg" alt="License"></a>
+</p>
+
 **TipSim** 是华威科 TIP 平台面向机器人触觉仿真的开放集成项目，提供可直接运行的 MuJoCo 触觉传感器插件、场景模型以及 Python / C++ 示例。从接触区域与受力分布的持续感知，到触觉反馈参与抓取控制，TipSim 帮助用户在可控、可复现的条件下研究触觉与控制，并将已有接口和场景复用于自己的机器人任务。
 
 本仓库提供**龙鳞（Loong）和万象（Universa）系列触觉仿真传感器的使用接口、场景资源和示例工程**。传感器实现以预编译插件形式提供，用户可通过 MuJoCo 标准传感器接口加载插件并读取数据。
+
+## 项目动态
+
+- **[2026-12-10]** 发布 `TipSim-v1.0.1`，修复了针对柔性体触觉感知的问题，提高触觉感知的物理真实性和仿真保真度，并同步增加多种柔性体操作示例场景。
+- **[2026-11-05]** 发布 `TipSim-v1.0.0`，提供兼容 MuJoCo 3.9.0–3.16.0 的 Loong / Universa 触觉插件及 RH56E2 灵巧手、UR5e 取放示例。
 
 ## 效果展示
 
@@ -15,6 +27,12 @@
 | **软体抓取触觉感知（Loong）** | **软体抓取触觉感知（Universa）** |
 | <img src="data/images/rh56e2_grasp_jelly.gif" width="360" alt="软体抓取触觉感知（Loong）"> | <img src="data/images/universa_grasp_jelly.gif" width="360" alt="软体抓取触觉感知（Universa）"> |
 | [完整视频](data/videos/rh56e2_grasp_jelly.mp4) | [完整视频](data/videos/universa_grasp_jelly.mp4) |
+| **柔性线缆抓取与提起（Universa）** | **柔性布料抓取与提起（Universa）** |
+| <img src="data/images/universa_grasp_cable.gif" width="360" alt="柔性线缆抓取"> | <img src="data/images/universa_grasp_cloth.gif" width="360" alt="柔性布料抓取"> |
+| [完整视频](data/videos/universa_grasp_cable.mp4) | [完整视频](data/videos/universa_grasp_cloth.mp4) |
+| **柔性海绵抓取与擦拭（Universa）** | **柔性尼龙绳抓取与提起（Universa）** |
+| <img src="data/images/universa_grasp_sponge.gif" width="360" alt="柔性海绵抓取与擦拭"> | <img src="data/images/universa_grasp_rope.gif" width="360" alt="柔性尼龙绳抓取"> |
+| [完整视频](data/videos/universa_grasp_sponge.mp4) | [完整视频](data/videos/universa_grasp_rope.mp4) |
 
 ## Highlights
 

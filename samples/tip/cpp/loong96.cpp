@@ -1,4 +1,6 @@
-// Loong 96 点触觉阵列落块示例。
+// C++ port of samples/tip/python/loong96.py: 小方块自由落体砸在
+// "tip.tactile.loong" 触觉阵列插件的独立测试底座(loong_96.stl + 一块薄硅胶软体
+// box + 12x8=96 点触点坐标表, 见 scene/loong96.xml)上
 
 #include "tactile_ros2.h"
 
@@ -7,17 +9,20 @@
 #include <GLFW/glfw3.h>
 #include <mujoco/mujoco.h>
 #include <string>
+#include "filament_viewer.h"
 
 namespace
 {
-    // GLFW 回调共享的可视化状态。
+    // ---- GLFW/MuJoCo 可视化状态: 回调是纯 C 函数指针, 只能用全局变量存交互状态(跟
+    // universa_pick_and_place.cpp/universa_finger.cpp/rh56e2_hold_cylinder.cc 完全一样的搭法). ----
     mjModel    *g_model  = nullptr;
     mjData     *g_data   = nullptr;
     GLFWwindow *g_window = nullptr;
     mjvCamera   g_cam;
     mjvOption   g_opt;
     mjvScene    g_scn;
-    mjrContext  g_con;
+    tip::RenderConfig   g_render_cfg;
+    tip::SampleRenderer g_renderer;
 
     bool   g_button_left = false, g_button_middle = false, g_button_right = false;
     double g_lastx = 0, g_lasty = 0;
@@ -68,26 +73,38 @@ namespace
 
     void Render()
     {
-        mjrRect viewport = { 0, 0, 0, 0 };
-        glfwGetFramebufferSize(g_window, &viewport.width, &viewport.height);
         mjv_updateScene(g_model, g_data, &g_opt, nullptr, &g_cam, mjCAT_ALL, &g_scn);
-        mjr_render(viewport, &g_scn, &g_con);
-        glfwSwapBuffers(g_window);
-        glfwPollEvents();
+        g_renderer.Render(g_window, g_scn);
     }
 
+    // ---- 场景常量(跟 loong96.py 保持一致) ----
     constexpr int kRows = 12, kCols = 8;
     constexpr int kNumTaxels = kRows * kCols;
     constexpr int kDrawEvery = 15;
 
-    // 沿用目标系统的 tactile_42 通道命名。
+    // 独立测试底座, 默认当食指指尖用(跟目标系统命名一致的 tactile_42 通道), 跟 Python 版一致。
     const char *kRos2Topic = "/observation/right_hand/tactile_42";
 
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
-    // 插件必须先于模型加载。
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (g_render_cfg.TryParseArg(i, argc, argv)) {}
+        else if (arg == "--help" || arg == "-h") {
+            std::printf("Usage: %s [--renderer filament|classic] [--backend vulkan|opengl]\n", argv[0]);
+            return EXIT_SUCCESS;
+        }
+        else {
+            std::fprintf(stderr, "未知参数: %s\n", argv[i]);
+            return EXIT_FAILURE;
+        }
+    }
+    g_render_cfg.Validate();
+
+    // 加载插件: 必须在加载模型之前做, 否则模型里的 <extension><plugin
+    // plugin="tip.tactile.loong"/> 会解析失败。
     const char *so_env  = std::getenv("TIP_LOONG_PLUGIN");
     std::string so_path = so_env ? so_env : std::string(TIP_LIB_DIR) + "/libtip_tactile_loong.so";
     mj_loadPluginLibrary(so_path.c_str());
@@ -111,17 +128,17 @@ int main()
                                               { kRos2Topic, "loong96_tactile", kRows, kCols },
                                           });
 
+    // 打开 GLFW 3D 窗口(跟 rh56e2_hold_cylinder.cc/universa_pick_and_place.cpp/universa_finger.cpp
+    // 一样的最小可视化搭法)。
     if (!glfwInit()) mju_error("GLFW 初始化失败");
+    tip::SampleRenderer::PrepareWindowHints(g_render_cfg);
     g_window = glfwCreateWindow(1000, 800, "loong96", nullptr, nullptr);
-    glfwMakeContextCurrent(g_window);
-    glfwSwapInterval(1);
 
     mjv_defaultCamera(&g_cam);
     mjv_defaultOption(&g_opt);
     mjv_defaultScene(&g_scn);
-    mjr_defaultContext(&g_con);
     mjv_makeScene(g_model, &g_scn, 2000);
-    mjr_makeContext(g_model, &g_con, mjFONTSCALE_150);
+    g_renderer.Init(g_model, g_window, g_render_cfg);
 
     glfwSetMouseButtonCallback(g_window, MouseButton);
     glfwSetCursorPosCallback(g_window, MouseMove);
@@ -151,8 +168,10 @@ int main()
     }
 
     ros2_pub.Stop();
+    g_renderer.Cleanup();
     mjv_freeScene(&g_scn);
-    mjr_freeContext(&g_con);
+    glfwDestroyWindow(g_window);
+    glfwTerminate();
     mj_deleteData(g_data);
     mj_deleteModel(g_model);
     return EXIT_SUCCESS;

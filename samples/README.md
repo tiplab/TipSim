@@ -74,12 +74,12 @@ This sample shows the RH56E2 dexterous hand's tactile surfaces responding in rea
 python samples/tip/python/universa_finger.py
 ```
 
-Select the pressing object before starting with `--object sphere|cuboid|cube|nut` (default: `sphere`).
-After building the C++ samples, you can use the same option with the C++ version. Both versions use the same scene and nut meshes:
+Select the pressing object before starting with `--object sphere|cuboid|cube|nut|soft_bunny|soft_sphere|soft_cube|soft_ellipsoid` (default: `sphere`).
+After building the C++ samples, you can use the same option with the C++ version. Both versions use the same scene and meshes:
 
 ```bash
-python samples/tip/python/universa_finger.py --object nut
-./build/universa_finger --object nut
+python samples/tip/python/universa_finger.py --object soft_bunny
+./build/universa_finger --object soft_bunny
 ```
 
 Or run the full robot-arm pick-and-place scene:
@@ -98,7 +98,7 @@ See [Troubleshooting](#troubleshooting) for details.
 
 ## Build C++ Samples
 
-Run the following commands from the repository root. The CMake project builds the six C++ sample programs; the tactile plugins under `lib/` are already precompiled.
+Run the following commands from the repository root. The CMake project builds all ten C++ sample programs; the tactile plugins under `lib/` are already precompiled.
 
 ### Configure and build
 
@@ -134,6 +134,10 @@ Once built, you can run them directly (keep the ROS2 environment sourced in the 
 ./build/universa_finger
 ./build/universa_pick_and_place
 ./build/universa_grasp_jelly
+./build/universa_grasp_cable
+./build/universa_grasp_cloth
+./build/universa_grasp_sponge
+./build/universa_grasp_rope
 ```
 
 ## Examples
@@ -148,6 +152,10 @@ All tactile sensors explicitly configure their array layout: `size` and `coords`
 | Single-finger continuous press | Universa | `samples/tip/python/universa_finger.py` | `build/universa_finger` | `samples/tip/scene/universa_finger.xml` |
 | UR5e pick-and-place | Universa | `samples/tip/python/universa_pick_and_place.py` | `build/universa_pick_and_place` | `samples/tip/scene/universa_pick_and_place.xml` |
 | Universa gripper jelly grasp | Universa | `samples/tip/python/universa_grasp_jelly.py` | `build/universa_grasp_jelly` | `samples/tip/scene/universa_grasp_jelly.xml` |
+| Universa gripper cable grasp | Universa | `samples/tip/python/universa_grasp_cable.py` | `build/universa_grasp_cable` | `samples/tip/scene/universa_grasp_cable.xml` |
+| Universa gripper cloth grasp | Universa | `samples/tip/python/universa_grasp_cloth.py` | `build/universa_grasp_cloth` | `samples/tip/scene/universa_grasp_cloth.xml` |
+| Universa gripper sponge grasp & wipe | Universa | `samples/tip/python/universa_grasp_sponge.py` | `build/universa_grasp_sponge` | `samples/tip/scene/universa_grasp_sponge.xml` |
+| Universa gripper rope grasp | Universa | `samples/tip/python/universa_grasp_rope.py` | `build/universa_grasp_rope` | `samples/tip/scene/universa_grasp_rope.xml` |
 
 ## Reproducible Runs (Random Seed)
 
