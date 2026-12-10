@@ -2,9 +2,21 @@
 
 <h1 align="center">TipSim</h1>
 
+<p align="center">
+  <a href="https://github.com/embosenx/TipSim/releases"><img src="https://img.shields.io/badge/version-v1.0.1-blue.svg" alt="Version v1.0.1"></a>
+  <img src="https://img.shields.io/badge/MuJoCo-3.9.0--3.16.0-green.svg" alt="MuJoCo 3.9.0-3.16.0">
+  <img src="https://img.shields.io/badge/ROS2-Jazzy%20%2F%20Humble-orange.svg" alt="ROS2">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey.svg" alt="License"></a>
+</p>
+
 **TipSim** is Tip's open integration project for robot tactile simulation. It provides ready-to-run MuJoCo tactile sensor plugins, scene models, and Python / C++ samples. From continuous sensing of contact regions and force distributions to tactile feedback for grasp control, TipSim helps you study sensing and control under controlled, reproducible conditions and reuse its interfaces and scenes in your own robot tasks.
 
 This repository provides **integration interfaces, scene assets, and sample projects for the Loong and Universa tactile simulation sensor series**. The sensor implementations ship as precompiled runtime plugins; you load them and read their output through MuJoCo's standard sensor interface.
+
+## News
+
+- **[2026-12-10]** Released `TipSim-v1.0.1`: improved soft-body tactile sensing physics and simulation fidelity, and added multiple flexible-object manipulation sample scenes.
+- **[2026-11-05]** Released `TipSim-v1.0.0`, providing Loong / Universa tactile plugins compatible with MuJoCo 3.9.0–3.16.0 along with RH56E2 dexterous-hand and UR5e pick-and-place samples.
 
 ## Demo
 
@@ -15,6 +27,12 @@ This repository provides **integration interfaces, scene assets, and sample proj
 | **Soft-Body Grasp Tactile Sensing (Loong)** | **Soft-Body Grasp Tactile Sensing (Universa)** |
 | <img src="data/images/rh56e2_grasp_jelly.gif" width="360" alt="Soft-body grasp tactile sensing (Loong)"> | <img src="data/images/universa_grasp_jelly.gif" width="360" alt="Soft-body grasp tactile sensing (Universa)"> |
 | [Full video](data/videos/rh56e2_grasp_jelly.mp4) | [Full video](data/videos/universa_grasp_jelly.mp4) |
+| **Flexible Cable Grasp & Lift (Universa)** | **Deformable Cloth Grasp & Lift (Universa)** |
+| <img src="data/images/universa_grasp_cable.gif" width="360" alt="Flexible cable grasp"> | <img src="data/images/universa_grasp_cloth.gif" width="360" alt="Deformable cloth grasp"> |
+| [Full video](data/videos/universa_grasp_cable.mp4) | [Full video](data/videos/universa_grasp_cloth.mp4) |
+| **Deformable Sponge Grasp & Wipe (Universa)** | **Flexible Rope Grasp & Lift (Universa)** |
+| <img src="data/images/universa_grasp_sponge.gif" width="360" alt="Deformable sponge grasp and wipe"> | <img src="data/images/universa_grasp_rope.gif" width="360" alt="Flexible rope grasp"> |
+| [Full video](data/videos/universa_grasp_sponge.mp4) | [Full video](data/videos/universa_grasp_rope.mp4) |
 
 ## Highlights
 

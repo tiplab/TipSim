@@ -1,4 +1,7 @@
-// Universa 夹爪循环抓取、提起并放回柔性果冻。
+// C++ port of samples/tip/python/universa_grasp_jelly.py: 单个 UniSense 2F-85 触觉夹爪
+// 悬空固定在一个沿世界 +Z 平移的 lift_joint 上(不挂机械臂), 反复"夹紧 -> 整体提起 -> 放回支架
+// -> 松开"挤压 scene/universa_grasp_jelly.xml 里用 <flexcomp> 生成的可形变"果冻"。跟
+// universa_pick_and_place.cpp 一样用原生 MuJoCo C API + GLFW(不依赖 Python/绘图库):
 
 #include "tactile_ros2.h"
 
@@ -8,17 +11,20 @@
 #include <GLFW/glfw3.h>
 #include <mujoco/mujoco.h>
 #include <string>
+#include "filament_viewer.h"
 
 namespace
 {
-    // GLFW 回调共享的可视化状态。
+    // ---- GLFW/MuJoCo 可视化状态: 回调是纯 C 函数指针, 只能用全局变量存交互状态(跟
+    // universa_pick_and_place.cpp/universa_finger.cpp 完全一样的搭法). ----
     mjModel    *g_model  = nullptr;
     mjData     *g_data   = nullptr;
     GLFWwindow *g_window = nullptr;
     mjvCamera   g_cam;
     mjvOption   g_opt;
     mjvScene    g_scn;
-    mjrContext  g_con;
+    tip::RenderConfig   g_render_cfg;
+    tip::SampleRenderer g_renderer;
 
     bool   g_button_left = false, g_button_middle = false, g_button_right = false;
     double g_lastx = 0, g_lasty = 0;
@@ -69,25 +75,22 @@ namespace
 
     void Render()
     {
-        mjrRect viewport = { 0, 0, 0, 0 };
-        glfwGetFramebufferSize(g_window, &viewport.width, &viewport.height);
         mjv_updateScene(g_model, g_data, &g_opt, nullptr, &g_cam, mjCAT_ALL, &g_scn);
-        mjr_render(viewport, &g_scn, &g_con);
-        glfwSwapBuffers(g_window);
-        glfwPollEvents();
+        g_renderer.Render(g_window, g_scn);
     }
 
+    // ---- 场景常量(跟 universa_grasp_jelly.py 保持一致) ----
     constexpr int kRows = 10, kCols = 8;
     constexpr int kNumTaxels = kRows * kCols;
 
-    constexpr int    kSettleSteps    = 1000;   // 张开状态下的稳定步数
-    constexpr double kGripMax        = 210.0;  // 闭合控制上限（0–255）
+    constexpr int    kSettleSteps    = 1000;   // 果冻先在支架上稳定这么多步, 夹爪保持张开
+    constexpr double kGripMax        = 210.0;  // 挤压力上限(0-255 满量程)兜底, 见 .py 里的说明
     constexpr double kGripStep       = 0.15;   // 每步闭合/张开的增量
-    constexpr double kForceThreshold = 0.1;    // 每侧软垫的合力阈值（N）
-    constexpr double kLiftHeight     = 0.08;   // 提升高度（m）
-    constexpr double kLiftStep       = 0.0002; // 每步升降量（m）
-    constexpr int    kHoldSteps      = 300;    // 各阶段保持步数
-    constexpr int    kDrawEvery      = 15;     // 显示刷新间隔（物理步）
+    constexpr double kForceThreshold = 0.1;    // N, 左右两垫的触觉总力都到这个值就认为夹稳
+    constexpr double kLiftHeight     = 0.08;   // 夹稳之后提起的高度(m)
+    constexpr double kLiftStep       = 0.0002; // 每步提升/放下的增量(m)
+    constexpr int    kHoldSteps      = 300;    // 挤压到位/提起到位/放下到位/松开到位后各保持多少步
+    constexpr int    kDrawEvery      = 15;     // 每多少个物理步刷新一次窗口/打印
 
     struct Indices
     {
@@ -110,7 +113,8 @@ namespace
 
     double TactileSum(const mjData *d, int adr) { return mju_sum(d->sensordata + adr, kNumTaxels); }
 
-    // 每 kDrawEvery 步刷新窗口和触觉读数；窗口关闭时返回 false。
+    // 推进一步仿真; 每 kDrawEvery 步刷新一次窗口 + 打印一行触觉读数(等价于 .py advance() 里
+    // draw_every=15 的节流, 只是把 matplotlib 热力图换成终端打印)。返回窗口是否还开着。
     bool Step(const char *phase)
     {
         mj_step(g_model, g_data);
@@ -143,7 +147,7 @@ namespace
             ++cycle;
             char phase[64];
 
-            // 双侧合力均达阈值或闭合到行程上限后停止。
+            // 1) 夹紧: 逐步闭合, 每步检查左右两垫的触觉总力是否都达到抓取力阈值, 达到就停止闭合
             double gl = 0.0, gr = 0.0;
             while (grip < kGripMax) {
                 grip                         = std::min(grip + kGripStep, kGripMax);
@@ -164,7 +168,7 @@ namespace
                 if (!Step(phase)) return;
             }
 
-            // 提起。
+            // 2) 夹稳之后整体提起
             while (lift < kLiftHeight) {
                 lift                         = std::min(lift + kLiftStep, kLiftHeight);
                 g_data->ctrl[g_idx.lift_act] = lift;
@@ -180,7 +184,7 @@ namespace
                 if (!Step(phase)) return;
             }
 
-            // 放回支架。
+            // 3) 放回支架
             while (lift > 0.0) {
                 lift                         = std::max(lift - kLiftStep, 0.0);
                 g_data->ctrl[g_idx.lift_act] = lift;
@@ -192,7 +196,7 @@ namespace
                 if (!Step(phase)) return;
             }
 
-            // 松开。
+            // 4) 松开
             while (grip > 0.0) {
                 grip                         = std::max(grip - kGripStep, 0.0);
                 g_data->ctrl[g_idx.grip_act] = grip;
@@ -208,9 +212,24 @@ namespace
 
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
-    // 插件必须先于模型加载。
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (g_render_cfg.TryParseArg(i, argc, argv)) {}
+        else if (arg == "--help" || arg == "-h") {
+            std::printf("Usage: %s [--renderer filament|classic] [--backend vulkan|opengl]\n", argv[0]);
+            return EXIT_SUCCESS;
+        }
+        else {
+            std::fprintf(stderr, "未知参数: %s\n", argv[i]);
+            return EXIT_FAILURE;
+        }
+    }
+    g_render_cfg.Validate();
+
+    // 加载插件: 必须在加载模型之前做, 否则模型里的 <extension><plugin
+    // plugin="tip.tactile.universa"/> 会解析失败。
     const char *so_env  = std::getenv("TIP_UNIVERSA_PLUGIN");
     std::string so_path = so_env ? so_env : std::string(TIP_LIB_DIR) + "/libtip_tactile_universa.so";
     mj_loadPluginLibrary(so_path.c_str());
@@ -223,7 +242,7 @@ int main()
     g_data = mj_makeData(g_model);
     ResolveIndices(g_model);
 
-    // 右、左指分别对应 right_hand / left_hand 的 tactile_54。
+    // ROS2 触觉发布: 两指分别对应右/左手的拇指指尖通道(跟 Python 版/目标系统命名一致)。
     tip::TactileRos2Publisher ros2_pub(
         g_model, g_data,
         {
@@ -231,17 +250,16 @@ int main()
             { "/observation/left_hand/tactile_54", "left_finger_tactile", kRows, kCols },
         });
 
+    // 打开 GLFW 3D 窗口(跟 universa_pick_and_place.cpp/universa_finger.cpp 一样的最小可视化搭法)。
     if (!glfwInit()) mju_error("GLFW 初始化失败");
+    tip::SampleRenderer::PrepareWindowHints(g_render_cfg);
     g_window = glfwCreateWindow(1200, 900, "universa grasp jelly", nullptr, nullptr);
-    glfwMakeContextCurrent(g_window);
-    glfwSwapInterval(1);
 
     mjv_defaultFreeCamera(g_model, &g_cam);
     mjv_defaultOption(&g_opt);
     mjv_defaultScene(&g_scn);
-    mjr_defaultContext(&g_con);
     mjv_makeScene(g_model, &g_scn, 2000);
-    mjr_makeContext(g_model, &g_con, mjFONTSCALE_150);
+    g_renderer.Init(g_model, g_window, g_render_cfg);
 
     glfwSetMouseButtonCallback(g_window, MouseButton);
     glfwSetCursorPosCallback(g_window, MouseMove);
@@ -250,8 +268,8 @@ int main()
     Graspjelly();
 
     ros2_pub.Stop();
+    g_renderer.Cleanup();
     mjv_freeScene(&g_scn);
-    mjr_freeContext(&g_con);
     glfwDestroyWindow(g_window);
     glfwTerminate();
     mj_deleteData(g_data);

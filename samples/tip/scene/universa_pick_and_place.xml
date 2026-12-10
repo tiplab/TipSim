@@ -4,6 +4,7 @@
           cone="elliptic" impratio="10" iterations="100" tolerance="1e-10"/>
 
   <visual>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.8 0.8 0.8" specular="0.3 0.3 0.3"/>
     <global offwidth="1920" offheight="1080"/>
     <quality shadowsize="4096"/>
   </visual>
@@ -66,16 +67,19 @@
   <asset>
     <texture type="skybox" builtin="gradient" rgb1="0.50 0.53 0.58" rgb2="0.12 0.13 0.16" width="512" height="3072"/>
 
-    <material name="metal" rgba="0.58 0.58 0.58 1"/>
-    <material name="silicone" rgba="0.1882 0.1882 0.1882 1"/>
-    <material name="gray" rgba="0.4627 0.4627 0.4627 1"/>
-    <material name="black" rgba="0.12 0.12 0.13 1"/>
+    <material name="metal" rgba="0.72 0.74 0.77 1" metallic="0.82" roughness="0.28" specular="0.6" shininess="0.5"/>
+    <material name="silicone" rgba="0.12 0.12 0.13 1" metallic="0.0" roughness="0.85"/>
+    <material name="gray" rgba="0.4627 0.4627 0.4627 1" metallic="0.65" roughness="0.35" specular="0.45" shininess="0.4"/>
+    <material name="black" rgba="0.10 0.10 0.11 1" metallic="0.5" roughness="0.42" specular="0.35" shininess="0.3"/>
+    <texture name="studio_environment" type="2d" file="../assets/jelly_stage/studio_daylight_ibl.ktx"/>
     <material name="jointgray" rgba="0.278 0.278 0.278 1"/>
     <material name="linkgray" rgba="0.82 0.82 0.82 1"/>
     <material name="urblue" rgba="0.49 0.678 0.8 1"/>
     <material name="steelobj" rgba="0.55 0.57 0.60 1" specular="0.8" shininess="0.6" reflectance="0.3"/>
 
-    <material name="factory_floor_mat" rgba="0.35 0.36 0.38 1" reflectance="0.10" specular="0.3" shininess="0.2"/>
+    <texture name="checker_floor" type="2d" builtin="checker"
+        rgb1="0.9 0.9 0.9" width="512" height="512"/>
+    <material name="floor_mat" texture="checker_floor" texrepeat="50 50" reflectance="0.05"/>
     <material name="wall_mat"       rgba="0.75 0.76 0.78 1" reflectance="0.04" specular="0.12" shininess="0.1"/>
     <material name="steel_mat"      rgba="0.55 0.57 0.60 1" reflectance="0.24" specular="0.6" shininess="0.5"/>
     <material name="bin_mat"        rgba="0.62 0.53 0.36 1" reflectance="0.06" specular="0.25" shininess="0.3"/>
@@ -113,15 +117,17 @@
     <mesh class="2f85" file="univesa_gripper/follower.stl"/>
     <mesh class="2f85" file="univesa_gripper/spring_link.stl"/>
 
-    <mesh name="gripper_end"   file="univesa_gripper/Finger.stl"       scale="0.001 0.001 0.001"/>
-    <mesh name="silicone"      file="univesa_gripper/silicone.stl"     scale="0.001 0.001 0.001"/>
-    <mesh name="silicone_hull" file="univesa_gripper/silicone_hull.stl" scale="0.001 0.001 0.002"/>
+    <mesh name="gripper_end"   file="univesa_gripper/Finger2.stl"       scale="0.001 0.001 0.001"/>
+    <mesh name="silicone"      file="univesa_gripper/silicone2.stl"     scale="0.001 0.001 0.001"/>
+    <mesh name="silicone_hull" file="univesa_gripper/silicone_hull2.stl" scale="0.001 0.001 0.002"/>
   </asset>
 
   <worldbody>
-    <light diffuse="1 1 1" pos="0 0 2.5" dir="0 0 -1" directional="true"/>
-    <light diffuse="0.5 0.5 0.5" pos="1.5 0 1.5" dir="-1 0 -1" directional="true"/>
-    <geom name="floor" type="plane" size="4 4 0.1" material="factory_floor_mat" contype="1" conaffinity="1"/>
+    <light name="studio_environment_light" type="image" texture="studio_environment" intensity="28000"/>
+    <light name="studio_key" type="directional" intensity="45000" diffuse="1 1 1" pos="0.4 0.3 2.5" dir="-0.3 -0.2 -1" />
+    <light name="studio_fill" type="directional" intensity="22000" diffuse="0.92 0.96 1" pos="-0.6 0.4 1.8" dir="0.6 -0.3 -0.7" castshadow="false"/>
+    <light name="studio_front" type="directional" intensity="28000" diffuse="0.97 0.99 1" pos="0 -0.8 1.5" dir="0 1 -0.3" castshadow="false"/>
+    <geom name="floor" type="plane" size="4 4 0.1" material="floor_mat" contype="1" conaffinity="1"/>
 
     <camera name="work_cam" pos="1.25 -0.95 1.15" xyaxes="0.7 0.7 0 -0.28 0.28 0.92"/>
 
@@ -222,7 +228,7 @@
                           <body name="right_finger" pos="0.014000000 -0.016305340 0.018545744"
                                 xyaxes="0.000000000 -0.005235964 0.999986292 -1.000000000 0.000000000 0.000000000">
                             <geom name="right_finger_tip" class="visual2" mesh="gripper_end" material="metal"/>
-                            <geom class="visual2" mesh="gripper_end"/>
+                            <geom class="visual2" mesh="gripper_end"/>  
 
                             <body name="right_finger_pad" pos="0 0 0">
                               <geom name="right_silicone_visual" type="mesh" mesh="silicone" mass="0"
@@ -264,7 +270,7 @@
                           <body name="left_finger" pos="0.014000000 -0.015529178 0.018738891"
                                 xyaxes="0.000000000 -0.026176948 0.999657325 -1.000000000 0.000000000 0.000000000">
                             <geom name="left_finger_tip" class="visual2" mesh="gripper_end" material="metal"/>
-                            <geom class="visual2" mesh="gripper_end"/>
+                            <geom class="visual2" mesh="gripper_end"/>  
 
                             <body name="left_finger_pad" pos="0 0 0">
                               <geom name="left_silicone_visual" type="mesh" mesh="silicone" mass="0"
@@ -361,13 +367,9 @@
 
   <sensor>
     <plugin name="right_finger_tactile" plugin="tip.tactile.universa" objtype="site" objname="right_tactile_site">
-      <config key="npoints" value="80"/>
-      <config key="coords" value="-8.75 -11.25 -6.25 -11.25 -3.75 -11.25 -1.25 -11.25 1.25 -11.25 3.75 -11.25 6.25 -11.25 8.75 -11.25 -8.75 -8.75 -6.25 -8.75 -3.75 -8.75 -1.25 -8.75 1.25 -8.75 3.75 -8.75 6.25 -8.75 8.75 -8.75 -8.75 -6.25 -6.25 -6.25 -3.75 -6.25 -1.25 -6.25 1.25 -6.25 3.75 -6.25 6.25 -6.25 8.75 -6.25 -8.75 -3.75 -6.25 -3.75 -3.75 -3.75 -1.25 -3.75 1.25 -3.75 3.75 -3.75 6.25 -3.75 8.75 -3.75 -8.75 -1.25 -6.25 -1.25 -3.75 -1.25 -1.25 -1.25 1.25 -1.25 3.75 -1.25 6.25 -1.25 8.75 -1.25 -8.75 1.25 -6.25 1.25 -3.75 1.25 -1.25 1.25 1.25 1.25 3.75 1.25 6.25 1.25 8.75 1.25 -8.75 3.75 -6.25 3.75 -3.75 3.75 -1.25 3.75 1.25 3.75 3.75 3.75 6.25 3.75 8.75 3.75 -8.75 6.25 -6.25 6.25 -3.75 6.25 -1.25 6.25 1.25 6.25 3.75 6.25 6.25 6.25 8.75 6.25 -8.75 8.75 -6.25 8.75 -3.75 8.75 -1.25 8.75 1.25 8.75 3.75 8.75 6.25 8.75 8.75 8.75 -8.75 11.25 -6.25 11.25 -3.75 11.25 -1.25 11.25 1.25 11.25 3.75 11.25 6.25 11.25 8.75 11.25"/>
       <config key="seed" value="1"/>
     </plugin>
     <plugin name="left_finger_tactile" plugin="tip.tactile.universa" objtype="site" objname="left_tactile_site">
-      <config key="npoints" value="80"/>
-      <config key="coords" value="-8.75 -11.25 -6.25 -11.25 -3.75 -11.25 -1.25 -11.25 1.25 -11.25 3.75 -11.25 6.25 -11.25 8.75 -11.25 -8.75 -8.75 -6.25 -8.75 -3.75 -8.75 -1.25 -8.75 1.25 -8.75 3.75 -8.75 6.25 -8.75 8.75 -8.75 -8.75 -6.25 -6.25 -6.25 -3.75 -6.25 -1.25 -6.25 1.25 -6.25 3.75 -6.25 6.25 -6.25 8.75 -6.25 -8.75 -3.75 -6.25 -3.75 -3.75 -3.75 -1.25 -3.75 1.25 -3.75 3.75 -3.75 6.25 -3.75 8.75 -3.75 -8.75 -1.25 -6.25 -1.25 -3.75 -1.25 -1.25 -1.25 1.25 -1.25 3.75 -1.25 6.25 -1.25 8.75 -1.25 -8.75 1.25 -6.25 1.25 -3.75 1.25 -1.25 1.25 1.25 1.25 3.75 1.25 6.25 1.25 8.75 1.25 -8.75 3.75 -6.25 3.75 -3.75 3.75 -1.25 3.75 1.25 3.75 3.75 3.75 6.25 3.75 8.75 3.75 -8.75 6.25 -6.25 6.25 -3.75 6.25 -1.25 6.25 1.25 6.25 3.75 6.25 6.25 6.25 8.75 6.25 -8.75 8.75 -6.25 8.75 -3.75 8.75 -1.25 8.75 1.25 8.75 3.75 8.75 6.25 8.75 8.75 8.75 -8.75 11.25 -6.25 11.25 -3.75 11.25 -1.25 11.25 1.25 11.25 3.75 11.25 6.25 11.25 8.75 11.25"/>
       <config key="seed" value="2"/>
     </plugin>
   </sensor>

@@ -1,21 +1,37 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""UR5e 与 Universa 夹爪通过触觉反馈将钢球、钢块从盒 A 搬到盒 B。"""
+"""工业取放演示: UR5e + Universa触觉夹爪.
+
+UR5e 依次从盒子A抓取钢球/钢块, 放到盒子B, 全程打开 3D 窗口, 同时把左右硅胶垫触觉数据发布到
+ROS2(用 octopus-host 查看触觉可视化, 见仓库 README)。
+仿真主循环完全用 MuJoCo 原生 Python API(mujoco.MjModel/MjData/mj_step)驱动; 触觉数据是
+"tip.tactile.universa" 插件传感器(见 scene/universa_pick_and_place.xml 里的 <plugin>)
+写到的普通 mjData.sensordata, 跟读任何 MuJoCo 传感器一样直接按 sensor_adr/sensor_dim 切片,
+不需要任何专用的读数据扩展模块。
+默认使用 MuJoCo 3.16.0 的 Studio 原生窗口，以 Filament + Vulkan 渲染。
+
+用法:
+    python universa_pick_and_place.py
+    python universa_pick_and_place.py --backend opengl
+    python universa_pick_and_place.py --renderer classic
+    python universa_pick_and_place.py --headless --no-ros2
+"""
+import argparse
 import os
 import sys
+import time
 import numpy as np
 import mujoco
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO_ROOT, "samples", "common"))
-from tactile_ros2 import TactileRos2Publisher  # noqa: E402
 
 SCENE = os.path.join(HERE, "..", "scene", "universa_pick_and_place.xml")
 PLUGIN = os.path.join(REPO_ROOT, "lib", "libtip_tactile_universa.so")
 ROWS, COLS = 10, 8
 
-# 右、左指分别对应 right_hand / left_hand 的 tactile_54。
+# 两指分别对应右/左手的拇指指尖通道(跟目标系统命名一致)。
 ROS2_TOPICS = [
     ("/observation/right_hand/tactile_54", "right_finger_tactile", ROWS, COLS),
     ("/observation/left_hand/tactile_54", "left_finger_tactile", ROWS, COLS),
@@ -25,7 +41,7 @@ ARM_JOINTS = ("shoulder_pan_joint", "shoulder_lift_joint", "elbow_joint",
               "wrist_1_joint", "wrist_2_joint", "wrist_3_joint")
 ARM_ACT = ("shoulder_pan", "shoulder_lift", "elbow", "wrist_1", "wrist_2", "wrist_3")
 
-# 抓取顺序：（物体 body，目标合力 N）。
+# 抓取顺序(物体body, 抓取力N). 薯片薄, 力小些
 OBJECTS = [("ball0", 10.0), ("block0", 10.0), ("ball1", 10.0),
            ("block1", 10.0)]
 
@@ -35,27 +51,29 @@ DROP_Z = 0.45                  # 盒B上方松开高度
 BOXB_XY = (0.45, 0.24)         # 盒B中心
 R_DOWN = np.array([[1, 0, 0], [0, -1, 0], [0, 0, -1]], dtype=float)  # 夹爪竖直朝下
 
-# pinch 相对物体中心的抓取高度偏移（m）。
+# 夹爪朝下闭合时, 两垫夹持中心在 pinch 正下方约 23mm(实测). 令 pinch 高于物心此值,
+# 使闭合后夹持中心正落在物体中心(水平已对齐, 只需补这个竖直偏置)
 GRASP_LIFT = 0.043
 
-JOINT_SPEED = 0.0016           # 关节设定点步长（rad/step）
-MOVE_MIN_STEPS = 240           # 单段最少步数
+# ---- 运动平滑 (关节空间 smoothstep 插值: 匀速缓入缓出, 消除到位处长时间蠕动) ----
+JOINT_SPEED = 0.0016           # 关节设定点每步推进上限 (rad/step) ≈ 1.6 rad/s 峰值
+MOVE_MIN_STEPS = 240           # 单段最少步 (短距也不至于过快)
 MOVE_MAX_STEPS = 3000          # 单段最多步
 
 
 CARRY_SPEED_SCALE = 3.0
-SETTLE_MOVE = 500              # 每段末尾的最大稳定步数
-ARM_VSTOP = 0.02               # 静止速度阈值（rad/s）
-ARM_POS_TOL = 0.004            # 到位容差（rad）
+SETTLE_MOVE = 500              # 每段末尾稳定步数上限 (到位且静止即提前结束)
+ARM_VSTOP = 0.02               # 判定"已静止"的关节速度阈 (rad/s)
+ARM_POS_TOL = 0.004            # 末尾到位容差 (rad), 保证下一段(尤其下降)从准确位姿出发
 GRIP_TARGET_EPS = 0.3
 GRIP_STEP = 0.1               # 闭合每步增量 (0-255)
 GRIP_MAX = 255.0
-MIN_GRIP = 10.0              # 启用力判定的最小闭合量
+MIN_GRIP = 10.0              # 力判定前至少真正闭合到此(越过下降穿透瞬态)
 SETTLE_HOLD = 300
 
 
 def enable_gravcomp(m):
-    """为机械臂及夹爪启用重力补偿，保留物体重力。"""
+    """对机械臂+夹爪链上的所有 body 打开重力补偿, 使位置伺服精确到位(消除下垂), 物品仍正常受重力."""
     base_id = m.body("base").id
     for i in range(m.nbody):
         j = i
@@ -81,7 +99,7 @@ def ids(m):
 
 
 def solve_ik(m, ikd, I, target_pos, R_des, q_seed_full, iters=120):
-    """用阻尼最小二乘法求解 pinch 目标位姿对应的六个臂关节角。"""
+    """DLS IK: 求让 pinch 位到 target_pos 且姿态=R_des 的 6 臂关节角. 只动臂关节, 返回角度数组."""
     ikd.qpos[:] = q_seed_full
     jacp = np.zeros((3, m.nv))
     jacr = np.zeros((3, m.nv))
@@ -111,18 +129,81 @@ def solve_ik(m, ikd, I, target_pos, R_des, q_seed_full, iters=120):
 
 
 class Display:
-    def __init__(self, m, d):
-        import mujoco.viewer
-        self.viewer = mujoco.viewer.launch_passive(m, d, show_left_ui=False, show_right_ui=False)
+    """在仿真主线程中渲染, 避免 Studio 后台 mj_forward 并发调用触觉插件。"""
+
+    def __init__(self, m, d, renderer="filament", backend="vulkan", headless=False):
+        self.m, self.d = m, d
+        self.renderer = renderer
+        self.viewer = None
+        self._sim_endpoint = None
+        self._messages = None
+        if headless:
+            return
+        if renderer == "classic":
+            from mujoco import viewer as classic_viewer
+            self.viewer = classic_viewer.launch_passive(
+                m, d, show_left_ui=False, show_right_ui=False)
+        else:
+            try:
+                from mujoco.experimental.studio import (
+                    launch_thread, messages, native_viewer, viewer_app, viewer_protocol)
+            except ImportError as exc:
+                raise RuntimeError(
+                    "Filament 需要包含 Studio 扩展的 MuJoCo 3.16.0; "
+                    "请使用 Dexterous_hand 环境，或指定 --renderer classic。") from exc
+            config = viewer_protocol.ViewerConfig(
+                title="Universa pick and place — Filament", gfx=backend,
+                width=1200, height=900)
+            app_config = viewer_app.ViewerAppConfig(
+                show_options=False, show_inspector=False, show_status_bar=False)
+            endpoint, self._sim_endpoint = launch_thread.make_thread_endpoints()
+            self._messages = messages
+            try:
+                self.viewer = native_viewer.NativeViewer(
+                    config, endpoint, model=m,
+                    plugins=[viewer_app.ViewerApp(app_config)])
+                # NativeViewer 默认创建模型副本; 此处直接渲染本线程的仿真数据。
+                # 不启动 Studio 的后台循环, 不发送会触发 mj_forward 的状态快照。
+                self.viewer.model, self.viewer.data = m, d
+                self.viewer.model_path = SCENE
+                self.update()
+            except BaseException:
+                self.close()
+                raise
+        print(f"[render] MuJoCo={mujoco.__version__} renderer={renderer}"
+              + (f" backend={backend}" if renderer == "filament" else ""))
 
     def update(self):
-        self.viewer.sync()
+        if self.viewer is None or not self.viewer.is_running():
+            return
+        if self.renderer == "filament":
+            if self.viewer.prepare_next_frame():
+                self.viewer.dispatch(self._messages.UpdateEvent())
+                self.viewer.dispatch(self._messages.BuildGuiEvent())
+                self.viewer.sync()
+                # 自动取放由 Robot 控制, 不接受 Studio 的模型替换/重置消息。
+                self._sim_endpoint.get_viewer_events()
+                self._sim_endpoint.get_viewer_snapshots()
+        else:
+            self.viewer.sync()
 
     def alive(self):
-        return self.viewer.is_running()
+        return self.viewer is None or self.viewer.is_running()
 
     def close(self):
-        self.viewer.close()
+        if self.viewer is not None:
+            # Filament 必须在创建它的主线程中销毁。
+            self.viewer.close()
+            if self.renderer == "classic":
+                # 3.16 的 classic close 仅请求退出; 等待其 Simulate 弱引用释放,
+                # 避免 Python 解释器退出时后台 GLFW 渲染线程仍在销毁资源。
+                deadline = time.monotonic() + 5.0
+                while self.viewer._sim() is not None:
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("classic 渲染线程未能在 5 秒内退出")
+                    time.sleep(0.01)
+        if self._sim_endpoint is not None:
+            self._sim_endpoint.close()
 
 
 class Robot:
@@ -151,7 +232,9 @@ class Robot:
             self.d.ctrl[a] = qa
 
     def move_to(self, pos, R_des, phase, speed_scale=1.0):
-        """用 IK 和 smoothstep 移动到目标位姿；speed_scale > 1 时减速。"""
+        """IK 求目标关节角, 然后在关节空间用 smoothstep 缓入缓出插值推进设定点,
+        使运动匀速平滑、无到位处长时间蠕动; 末尾短暂稳定到静止。speed_scale>1 把这一段的步数
+        等比拉长(更慢), 用于抓着轻物体做长距离搬运时(见 CARRY_SPEED_SCALE)压低惯性滑移。"""
         q0 = np.array([self.d.qpos[a] for a in self.I["arm_q"]])
         qg, _ = solve_ik(self.m, self.ikd, self.I, np.asarray(pos, float),
                          R_des, self.d.qpos.copy())
@@ -159,11 +242,11 @@ class Robot:
         n = int(np.clip(np.max(np.abs(dq)) / JOINT_SPEED, MOVE_MIN_STEPS, MOVE_MAX_STEPS) * speed_scale)
         for i in range(1, n + 1):
             t = i / n
-            s = t * t * (3.0 - 2.0 * t)          # smoothstep，起止速度为零
+            s = t * t * (3.0 - 2.0 * t)          # smoothstep: 起止速度为零, 无冲击
             self.set_arm_target(q0 + s * dq)
             if not self.step(phase):
                 return False
-        # 到位且速度足够小时结束稳定阶段。
+        # 到达终点设定点后稳定: 到位(误差小)且静止即提前结束(消除伺服滞后, 保证下段从准确位姿出发)
         self.set_arm_target(qg)
         for _ in range(SETTLE_MOVE):
             if not self.step(phase):
@@ -181,8 +264,11 @@ class Robot:
                 return False
         return True
 
+    def on_grip_hold(self):
+        """闭合循环结束、稳定等待开始前的观测回调，不执行物理步进。"""
+
     def force_close(self, target, phase):
-        """闭合至少 MIN_GRIP，双侧合力各达 target/2 或行程到上限后保持。"""
+        """单调合拢: 先真正闭合到 MIN_GRIP(越过下降穿透瞬态), 再继续到触觉合力达目标, 然后保持."""
         self.grip = 0.0
         f = 0.0
         for i in range(6000):
@@ -193,8 +279,10 @@ class Robot:
             self.grip = min(self.grip + GRIP_STEP, GRIP_MAX)
             if not self.step(phase):
                 return False, f
+        self.on_grip_hold()
         for _ in range(SETTLE_HOLD):
-            mujoco.mj_step(self.m, self.d)
+            if not self.step(phase):
+                return False, f
         return True, float(sum(x.sum() for x in self.tactile()))
 
 
@@ -255,16 +343,36 @@ def pick_place(m, d, I, disp):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--renderer", choices=("filament", "classic"), default="filament")
+    parser.add_argument("--backend", choices=("vulkan", "opengl"), default="opengl",
+                        help="Filament 图形后端，默认 opengl")
+    parser.add_argument("--headless", action="store_true", help="不创建渲染窗口")
+    parser.add_argument("--no-ros2", action="store_true", help="不发布 ROS2 触觉数据")
+    args = parser.parse_args()
     mujoco.mj_loadPluginLibrary(PLUGIN)
     m = mujoco.MjModel.from_xml_path(SCENE)
     enable_gravcomp(m)
     d = mujoco.MjData(m)
     I = ids(m)
-    ros2_pub = TactileRos2Publisher(m, d, ROS2_TOPICS)
-    disp = Display(m, d)
-    pick_place(m, d, I, disp)
-    disp.close()
-    ros2_pub.stop()
+    mujoco.mj_forward(m, d)
+    disp, ros2_pub = None, None
+    try:
+        disp = Display(m, d, args.renderer, args.backend, args.headless)
+        if not args.no_ros2:
+            from tactile_ros2 import TactileRos2Publisher
+            ros2_pub = TactileRos2Publisher(m, d, ROS2_TOPICS)
+        pick_place(m, d, I, disp)
+    except KeyboardInterrupt:
+        print("\n停止取放。")
+    finally:
+        try:
+            if disp is not None:
+                disp.close()
+        finally:
+            if ros2_pub is not None:
+                ros2_pub.stop()
 
 
 if __name__ == "__main__":

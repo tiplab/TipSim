@@ -7,17 +7,20 @@
 #include <GLFW/glfw3.h>
 #include <mujoco/mujoco.h>
 #include <string>
+#include "filament_viewer.h"
 
 namespace
 {
-    // GLFW 回调共享的可视化状态。
+    // ---- GLFW/MuJoCo 可视化状态: 回调是纯 C 函数指针, 只能用全局变量存交互状态(跟
+    // rh56e2_hold_cylinder.cpp/universa_grasp_jelly.cpp 完全一样的搭法). ----
     mjModel    *g_model  = nullptr;
     mjData     *g_data   = nullptr;
     GLFWwindow *g_window = nullptr;
     mjvCamera   g_cam;
     mjvOption   g_opt;
     mjvScene    g_scn;
-    mjrContext  g_con;
+    tip::RenderConfig   g_render_cfg;
+    tip::SampleRenderer g_renderer;
 
     bool   g_button_left = false, g_button_middle = false, g_button_right = false;
     double g_lastx = 0, g_lasty = 0;
@@ -68,15 +71,11 @@ namespace
 
     void Render()
     {
-        mjrRect viewport = { 0, 0, 0, 0 };
-        glfwGetFramebufferSize(g_window, &viewport.width, &viewport.height);
         mjv_updateScene(g_model, g_data, &g_opt, nullptr, &g_cam, mjCAT_ALL, &g_scn);
-        mjr_render(viewport, &g_scn, &g_con);
-        glfwSwapBuffers(g_window);
-        glfwPollEvents();
+        g_renderer.Render(g_window, g_scn);
     }
 
-    // 食指、拇指各有指腹、指尖、指端三块触觉表面。
+    // 食指/拇指各三块触觉表面(pad/tip/tip-end), 顺序即下面 kIndexSurfaces/kThumbSurfaces。
     struct SurfaceSpec
     {
         const char *key;
@@ -95,15 +94,16 @@ namespace
     constexpr int kNumIndexSurf = sizeof(kIndexSurfaces) / sizeof(kIndexSurfaces[0]);
     constexpr int kNumThumbSurf = sizeof(kThumbSurfaces) / sizeof(kThumbSurfaces[0]);
 
-    constexpr int    kSettleSteps    = 1000;     // 张开状态下的稳定步数
-    constexpr double kDmzJd          = 0.0;      // 拇指根部闭合目标角（rad）
-    constexpr double kSzMax          = 1.35;     // 食指屈曲上限（rad）
-    constexpr double kSzStep         = 0.0003;   // 食指每步屈曲量（rad）
-    constexpr double kForceThreshold = 1.0;      // 单指三块表面的合力阈值（N）
-    constexpr double kLiftHeight     = 0.05;     // 提升高度（m）
-    constexpr double kLiftStep       = 0.000015; // 每步升降量（m）
-    constexpr int    kHoldSteps      = 300;      // 各阶段保持步数
-    constexpr int    kDrawEvery      = 15;       // 显示刷新间隔（物理步）
+    constexpr int    kSettleSteps    = 1000;     // 果冻先在支架上稳定这么多步, 手指(含拇指)保持张开
+    constexpr double kDmzJd          = 0.0;      // 拇指根部合拢角(rad, dmz_jd_joint); 张开状态是关节
+                                                 // 范围的另一端(见 main() 里用 jnt_range 读取)
+    constexpr double kSzMax          = 1.35;     // 食指屈曲上限(rad)兜底, 达不到力阈值也不会无限屈曲
+    constexpr double kSzStep         = 0.0003;   // 食指每步屈曲的增量(rad)
+    constexpr double kForceThreshold = 1.0;      // N, 食指/拇指各自三块表面合力到这个值就认为捏稳
+    constexpr double kLiftHeight     = 0.05;     // 捏稳之后提起的高度(m)
+    constexpr double kLiftStep       = 0.000015; // 每步提升/放下的增量(m)
+    constexpr int    kHoldSteps      = 300;      // 捏紧到位/提起到位/放下到位/松开到位后各保持多少步
+    constexpr int    kDrawEvery      = 15;       // 每多少个物理步刷新一次窗口/打印
 
     struct Indices
     {
@@ -153,7 +153,8 @@ namespace
         return sum;
     }
 
-    // 每 kDrawEvery 步刷新窗口和触觉读数；窗口关闭时返回 false。
+    // 推进一步仿真; 每 kDrawEvery 步刷新一次窗口 + 打印一行触觉读数(等价于 .py advance() 里
+    // draw_every=15 的节流, 只是把 matplotlib 热力图换成终端打印)。返回窗口是否还开着。
     bool Step(const char *phase)
     {
         mj_step(g_model, g_data);
@@ -182,7 +183,8 @@ namespace
         int    cycle       = 0;
         double sz_a        = 0.0;
         double dmz_jd_a    = dmz_jd_open;
-        // 按食指行程估算拇指步长，两指仍独立控制。
+        // 拇指从张开到 kDmzJd 对位角这段行程, 换算成一个每步的增量, 让它单独推进时跟食指的
+        // kSzStep/kSzMax 走差不多的步数(纯粹为了两者节奏接近, 不是强制同步)。
         double dmz_jd_step = std::abs(kDmzJd - dmz_jd_open) / (kSzMax / kSzStep);
         double lift        = 0.0;
 
@@ -190,7 +192,8 @@ namespace
             ++cycle;
             char phase[64];
 
-            // 两指独立闭合，各自达到力阈值或行程上限后停止。
+            // 1) 捏紧: 食指和拇指各自独立推进——哪一侧先摸到自己的力阈值(或先走到自己的行程
+            // 上限)就自己先停住不再动, 另一侧继续动, 直到两侧都停了才算这一轮捏紧结束。
             bool sz_done = false, dmz_done = false;
             while (!(sz_done && dmz_done)) {
                 if (!sz_done) {
@@ -220,7 +223,7 @@ namespace
                 if (!Step(phase)) return;
             }
 
-            // 提起。
+            // 2) 捏稳之后整体提起
             while (lift < kLiftHeight) {
                 lift                         = std::min(lift + kLiftStep, kLiftHeight);
                 g_data->ctrl[g_idx.lift_act] = lift;
@@ -232,7 +235,7 @@ namespace
                 if (!Step(phase)) return;
             }
 
-            // 放回支架。
+            // 3) 放回支架
             while (lift > 0.0) {
                 lift                         = std::max(lift - kLiftStep, 0.0);
                 g_data->ctrl[g_idx.lift_act] = lift;
@@ -244,7 +247,8 @@ namespace
                 if (!Step(phase)) return;
             }
 
-            // 两指独立松开，回到初始张开姿态。
+            // 4) 松开: 食指和拇指各自独立往回松(捏紧阶段两者可能不是同时停的, 松开也不能再假设
+            // 两者进度成比例), 回到下一轮开始前"大拇指张开"的姿态
             while (sz_a > 0.0 || dmz_jd_a != dmz_jd_open) {
                 sz_a     = std::max(sz_a - kSzStep, 0.0);
                 dmz_jd_a = dmz_jd_a < dmz_jd_open ? std::min(dmz_jd_a + dmz_jd_step, dmz_jd_open)
@@ -264,9 +268,24 @@ namespace
 
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
-    // 插件必须先于模型加载。
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (g_render_cfg.TryParseArg(i, argc, argv)) {}
+        else if (arg == "--help" || arg == "-h") {
+            std::printf("Usage: %s [--renderer filament|classic] [--backend vulkan|opengl]\n", argv[0]);
+            return EXIT_SUCCESS;
+        }
+        else {
+            std::fprintf(stderr, "未知参数: %s\n", argv[i]);
+            return EXIT_FAILURE;
+        }
+    }
+    g_render_cfg.Validate();
+
+    // 加载插件: 必须在加载模型之前做, 否则模型里的 <extension><plugin
+    // plugin="tip.tactile.loong"/> 会解析失败。
     const char *so_env  = std::getenv("TIP_LOONG_PLUGIN");
     std::string so_path = so_env ? so_env : std::string(TIP_LIB_DIR) + "/libtip_tactile_loong.so";
     mj_loadPluginLibrary(so_path.c_str());
@@ -279,7 +298,8 @@ int main()
     g_data = mj_makeData(g_model);
     ResolveIndices(g_model);
 
-    // zd 居中补零后与 zj 合并为 15×8，保留原有行列顺序。
+    // 将 zd 居中补零至 8 列并拼接在 zj 上方, 保持传感器原有行列顺序,
+    // 以原 zj 话题发布 15x8 图像。
     tip::TactileRos2Publisher ros2_pub(
         g_model, g_data,
         {
@@ -291,7 +311,9 @@ int main()
               "dmz_zd_touch_face_tactile", 3, 3 },
         });
 
-    // 关节下限对应拇指张开姿态。
+    // 拇指先是张开状态: dmz_jd_joint 关节范围两端里, range[0] 是张开、远离掌心/食指的那一端
+    // (跟 rh56e2_hold_cylinder.cpp 里对同一个关节的用法一致), 稳定阶段拇指是张开的, 直到 SQUEEZE
+    // 阶段才主动合拢到 kDmzJd 对位角。
     int dmz_jd_jid = mj_name2id(g_model, mjOBJ_JOINT, "dmz_jd_joint");
     if (dmz_jd_jid < 0) mju_error("模型缺少 dmz_jd_joint 关节");
     double dmz_jd_open                             = g_model->jnt_range[2 * dmz_jd_jid];
@@ -299,17 +321,16 @@ int main()
     g_data->ctrl[g_idx.dmz_jd_act]                 = dmz_jd_open;
     mj_forward(g_model, g_data);
 
+    // 打开 GLFW 3D 窗口(跟 rh56e2_hold_cylinder.cpp/universa_grasp_jelly.cpp 一样的最小可视化搭法)。
     if (!glfwInit()) mju_error("GLFW 初始化失败");
+    tip::SampleRenderer::PrepareWindowHints(g_render_cfg);
     g_window = glfwCreateWindow(1200, 900, "inspire grasp jelly", nullptr, nullptr);
-    glfwMakeContextCurrent(g_window);
-    glfwSwapInterval(1);
 
     mjv_defaultCamera(&g_cam);
     mjv_defaultOption(&g_opt);
     mjv_defaultScene(&g_scn);
-    mjr_defaultContext(&g_con);
     mjv_makeScene(g_model, &g_scn, 2000);
-    mjr_makeContext(g_model, &g_con, mjFONTSCALE_150);
+    g_renderer.Init(g_model, g_window, g_render_cfg);
 
     glfwSetMouseButtonCallback(g_window, MouseButton);
     glfwSetCursorPosCallback(g_window, MouseMove);
@@ -318,8 +339,10 @@ int main()
     Graspjelly(dmz_jd_open);
 
     ros2_pub.Stop();
+    g_renderer.Cleanup();
     mjv_freeScene(&g_scn);
-    mjr_freeContext(&g_con);
+    glfwDestroyWindow(g_window);
+    glfwTerminate();
     mj_deleteData(g_data);
     mj_deleteModel(g_model);
     return EXIT_SUCCESS;

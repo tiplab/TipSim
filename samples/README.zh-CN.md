@@ -74,12 +74,12 @@ python samples/inspire/python/rh56e2_hold_cylinder.py
 python samples/tip/python/universa_finger.py
 ```
 
-运行前可用 `--object sphere|cuboid|cube|nut` 选择球体、长方体、正方体或螺母，默认是球体。
-完成 C++ 示例构建后，也可使用相同参数。Python 和 C++ 版本使用同一份场景和螺母网格：
+运行前可用 `--object sphere|cuboid|cube|nut|soft_bunny|soft_sphere|soft_cube|soft_ellipsoid` 选择刚体或柔性体压头，默认是 `sphere`。
+完成 C++ 示例构建后，也可使用相同参数。Python 和 C++ 版本使用同一份场景和网格：
 
 ```bash
-python samples/tip/python/universa_finger.py --object nut
-./build/universa_finger --object nut
+python samples/tip/python/universa_finger.py --object soft_bunny
+./build/universa_finger --object soft_bunny
 ```
 
 或运行完整的机械臂取放场景：
@@ -90,7 +90,7 @@ python samples/tip/python/universa_pick_and_place.py
 
 ## Build C++ Samples
 
-以下命令均在仓库根目录执行。CMake 工程编译六个 C++ 示例程序；`lib/` 下的触觉插件已预编译完成。
+以下命令均在仓库根目录执行。CMake 工程编译全部十个 C++ 示例程序；`lib/` 下的触觉插件已预编译完成。
 
 ### 配置并编译
 
@@ -126,6 +126,10 @@ cmake --build build -j$(nproc)
 ./build/universa_finger
 ./build/universa_pick_and_place
 ./build/universa_grasp_jelly
+./build/universa_grasp_cable
+./build/universa_grasp_cloth
+./build/universa_grasp_sponge
+./build/universa_grasp_rope
 ```
 
 ## Examples
@@ -140,6 +144,10 @@ cmake --build build -j$(nproc)
 | 单指连续按压 | Universa | `samples/tip/python/universa_finger.py` | `build/universa_finger` | `samples/tip/scene/universa_finger.xml` |
 | UR5e 取放 | Universa | `samples/tip/python/universa_pick_and_place.py` | `build/universa_pick_and_place` | `samples/tip/scene/universa_pick_and_place.xml` |
 | Universa 夹爪果冻抓取 | Universa | `samples/tip/python/universa_grasp_jelly.py` | `build/universa_grasp_jelly` | `samples/tip/scene/universa_grasp_jelly.xml` |
+| Universa 夹爪线缆抓取 | Universa | `samples/tip/python/universa_grasp_cable.py` | `build/universa_grasp_cable` | `samples/tip/scene/universa_grasp_cable.xml` |
+| Universa 夹爪布料抓取 | Universa | `samples/tip/python/universa_grasp_cloth.py` | `build/universa_grasp_cloth` | `samples/tip/scene/universa_grasp_cloth.xml` |
+| Universa 夹爪海绵抓取与擦拭 | Universa | `samples/tip/python/universa_grasp_sponge.py` | `build/universa_grasp_sponge` | `samples/tip/scene/universa_grasp_sponge.xml` |
+| Universa 夹爪尼龙绳抓取 | Universa | `samples/tip/python/universa_grasp_rope.py` | `build/universa_grasp_rope` | `samples/tip/scene/universa_grasp_rope.xml` |
 
 ## 可复现运行（随机种子）
 

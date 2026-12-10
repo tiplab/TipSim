@@ -1,0 +1,390 @@
+<mujoco model="universa_grasp_sponge">
+  <compiler angle="radian" autolimits="true" meshdir="../assets" texturedir="../assets" />
+  <option gravity="0 0 -9.81" timestep="0.001" integrator="discrete" solver="Newton" cone="elliptic" impratio="10" jacobian="sparse" iterations="80" tolerance="1e-8" />
+  <visual>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.8 0.8 0.8" specular="0.3 0.3 0.3" />
+  </visual>
+  <statistic center="0.0 0.0 0.80" extent="0.75" />
+  <extension>
+    <plugin plugin="tip.tactile.universa" />
+  </extension>
+  <default>
+    <default class="2f85">
+      <mesh scale="0.001 0.001 0.001" />
+      <general biastype="affine" />
+      <joint axis="1 0 0" />
+      <default class="driver">
+        <joint range="0 0.8" armature="0.005" damping="0.1" limited="true" solimplimit="0.95 0.99 0.001" solreflimit="0.005 1" />
+      </default>
+      <default class="follower">
+        <joint range="-0.872664 0.872664" armature="0.001" pos="0 -0.018 0.0065" solimplimit="0.95 0.99 0.001" solreflimit="0.005 1" />
+      </default>
+      <default class="spring_link">
+        <joint range="-0.29670597283 0.8" armature="0.001" stiffness="0.05" springref="2.62" damping="0.00125" />
+      </default>
+      <default class="coupler">
+        <joint range="-1.57 0" armature="0.001" solimplimit="0.95 0.99 0.001" solreflimit="0.005 1" stiffness="500" />
+      </default>
+      <default class="visual2">
+        <geom type="mesh" contype="0" conaffinity="0" group="2" />
+      </default>
+      <default class="collision2">
+        <geom type="mesh" contype="1" conaffinity="1" condim="4" friction="10 0.1 0.1" solref="0.005 0.95" solimp="0.99 0.999 0.001" group="3" />
+      </default>
+    </default>
+  </default>
+  <asset>
+    <texture name="studio_sky" type="skybox" builtin="gradient" rgb1="0.78 0.86 0.94" rgb2="0.96 0.97 0.99" width="512" height="3072" />
+    <material name="floor_mat" rgba="0.99 0.99 0.99 1" metallic="0.0" roughness="0.55" />
+    <material name="white_table_mat" rgba="0.99 0.99 0.99 1" metallic="0.0" roughness="0.68" specular="0.25" shininess="0.5" />
+    <material name="plate_ceramic" rgba="0.88 0.93 0.98 1" metallic="0.05" roughness="0.18" specular="0.55" shininess="0.6" />
+    <mesh name="jelly_workbench" file="jelly_stage/table_wood_uv.obj" scale="0.001 0.001 0.001" />
+    <mesh name="jelly_plate" file="jelly_stage/plate.obj" />
+    <material name="metal" rgba="0.72 0.74 0.77 1" metallic="0.82" roughness="0.28" specular="0.6" shininess="0.5" />
+    <material name="silicone_vis" rgba="0.12 0.12 0.13 1" metallic="0.0" roughness="0.85" />
+    <material name="gray" rgba="0.4627 0.4627 0.4627 1" metallic="0.65" roughness="0.35" specular="0.45" shininess="0.4" />
+    <material name="black" rgba="0.10 0.10 0.11 1" metallic="0.5" roughness="0.42" specular="0.35" shininess="0.3" />
+    <texture name="studio_environment" type="2d" file="../assets/jelly_stage/studio_daylight_ibl.ktx" />
+    <texture name="texsponge" type="2d" file="flex/sponge2.png" />
+    <texture name="texsponge_normal" type="2d" file="flex/sponge2_normal.png" />
+    <texture name="texsponge_rough" type="2d" file="flex/sponge2_roughness.png" />
+    <material name="matsponge" texrepeat="0.5 0.5" metallic="0.0" roughness="0.95" specular="0.0">
+      <layer role="rgb" texture="texsponge" />
+      <layer role="normal" texture="texsponge_normal" />
+      <layer role="roughness" texture="texsponge_rough" />
+    </material>
+    <mesh class="2f85" file="univesa_gripper/base_mount.stl" />
+    <mesh class="2f85" file="univesa_gripper/base.stl" />
+    <mesh class="2f85" file="univesa_gripper/driver.stl" />
+    <mesh class="2f85" file="univesa_gripper/coupler.stl" />
+    <mesh class="2f85" file="univesa_gripper/follower.stl" />
+    <mesh class="2f85" file="univesa_gripper/spring_link.stl" />
+    <mesh name="gripper_end" file="univesa_gripper/Finger2.stl" scale="0.001 0.001 0.001" />
+    <mesh name="silicone" file="univesa_gripper/silicone2.stl" scale="0.001 0.001 0.001" />
+    <mesh name="silicone_hull" file="univesa_gripper/silicone_hull2.stl" scale="0.001 0.001 0.002" />
+  </asset>
+  <worldbody>
+    <light name="studio_environment_light" type="image" texture="studio_environment" intensity="15000" />
+    <light name="studio_key" type="directional" intensity="45000" diffuse="1 1 1" ambient="0.25 0.25 0.25" specular="0.3 0.3 0.3" pos="0.4 0.3 2.0" dir="-0.4 -0.3 -1" />
+    <light name="studio_fill" type="directional" intensity="22000" diffuse="0.95 0.95 1.0" ambient="0.15 0.15 0.15" pos="-0.6 0.4 1.6" dir="0.5 -0.4 -0.7" castshadow="false" />
+    <light name="studio_front" type="directional" intensity="28000" diffuse="0.97 0.99 1" pos="0 -0.8 1.5" dir="0 1 -0.3" castshadow="false" />
+    <geom name="floor" type="plane" size="2 2 0.1" material="floor_mat" contype="1" conaffinity="1" />
+    <body name="workbench" pos="0.000018738 0.017855194 0.595092224">
+      <geom name="workbench_visual" type="mesh" mesh="jelly_workbench" material="white_table_mat" contype="0" conaffinity="0" group="2" />
+    </body>
+    <geom name="workbench_top" type="box" pos="0 0 0.73" size="0.60 0.35 0.02" rgba="0.97 0.97 0.98 0" group="3" contype="5" conaffinity="5" friction="0.8 0.02 0.005" />
+    <body name="jelly_plate" pos="0.10 0 0.750">
+      <geom name="plate_visual" type="mesh" mesh="jelly_plate" material="plate_ceramic" contype="0" conaffinity="0" group="2" />
+      <geom name="plate_base" type="cylinder" pos="0 0 0.0015" size="0.060 0.0015" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" friction="0.2 0.01 0.001" condim="6" />
+      <geom name="plate_rim_00" type="box" pos="0.072843701 0.004774428 0.006" euler="0 0 1.636246174" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_01" type="box" pos="0.071597325 0.014241594 0.006" euler="0 0 1.767145868" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_02" type="box" pos="0.069125899 0.023465081 0.006" euler="0 0 1.898045562" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_03" type="box" pos="0.065471710 0.032287074 0.006" euler="0 0 2.028945255" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_04" type="box" pos="0.060697282 0.040556627 0.006" euler="0 0 2.159844949" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_05" type="box" pos="0.054884306 0.048132245 0.006" euler="0 0 2.290744643" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_06" type="box" pos="0.048132245 0.054884306 0.006" euler="0 0 2.421644337" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_07" type="box" pos="0.040556627 0.060697282 0.006" euler="0 0 2.552544031" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_08" type="box" pos="0.032287074 0.065471710 0.006" euler="0 0 2.683443725" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_09" type="box" pos="0.023465081 0.069125899 0.006" euler="0 0 2.814343419" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_10" type="box" pos="0.014241594 0.071597325 0.006" euler="0 0 2.945243113" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_11" type="box" pos="0.004774428 0.072843701 0.006" euler="0 0 3.076142807" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_12" type="box" pos="-0.004774428 0.072843701 0.006" euler="0 0 3.207042501" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_13" type="box" pos="-0.014241594 0.071597325 0.006" euler="0 0 3.337942194" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_14" type="box" pos="-0.023465081 0.069125899 0.006" euler="0 0 3.468841888" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_15" type="box" pos="-0.032287074 0.065471710 0.006" euler="0 0 3.599741582" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_16" type="box" pos="-0.040556627 0.060697282 0.006" euler="0 0 3.730641276" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_17" type="box" pos="-0.048132245 0.054884306 0.006" euler="0 0 3.861540970" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_18" type="box" pos="-0.054884306 0.048132245 0.006" euler="0 0 3.992440664" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_19" type="box" pos="-0.060697282 0.040556627 0.006" euler="0 0 4.123340358" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_20" type="box" pos="-0.065471710 0.032287074 0.006" euler="0 0 4.254240052" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_21" type="box" pos="-0.069125899 0.023465081 0.006" euler="0 0 4.385139746" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_22" type="box" pos="-0.071597325 0.014241594 0.006" euler="0 0 4.516039440" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_23" type="box" pos="-0.072843701 0.004774428 0.006" euler="0 0 4.646939133" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_24" type="box" pos="-0.072843701 -0.004774428 0.006" euler="0 0 4.777838827" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_25" type="box" pos="-0.071597325 -0.014241594 0.006" euler="0 0 4.908738521" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_26" type="box" pos="-0.069125899 -0.023465081 0.006" euler="0 0 5.039638215" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_27" type="box" pos="-0.065471710 -0.032287074 0.006" euler="0 0 5.170537909" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_28" type="box" pos="-0.060697282 -0.040556627 0.006" euler="0 0 5.301437603" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_29" type="box" pos="-0.054884306 -0.048132245 0.006" euler="0 0 5.432337297" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_30" type="box" pos="-0.048132245 -0.054884306 0.006" euler="0 0 5.563236991" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_31" type="box" pos="-0.040556627 -0.060697282 0.006" euler="0 0 5.694136685" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_32" type="box" pos="-0.032287074 -0.065471710 0.006" euler="0 0 5.825036379" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_33" type="box" pos="-0.023465081 -0.069125899 0.006" euler="0 0 5.955936072" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_34" type="box" pos="-0.014241594 -0.071597325 0.006" euler="0 0 6.086835766" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_35" type="box" pos="-0.004774428 -0.072843701 0.006" euler="0 0 6.217735460" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_36" type="box" pos="0.004774428 -0.072843701 0.006" euler="0 0 6.348635154" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_37" type="box" pos="0.014241594 -0.071597325 0.006" euler="0 0 6.479534848" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_38" type="box" pos="0.023465081 -0.069125899 0.006" euler="0 0 6.610434542" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_39" type="box" pos="0.032287074 -0.065471710 0.006" euler="0 0 6.741334236" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_40" type="box" pos="0.040556627 -0.060697282 0.006" euler="0 0 6.872233930" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_41" type="box" pos="0.048132245 -0.054884306 0.006" euler="0 0 7.003133624" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_42" type="box" pos="0.054884306 -0.048132245 0.006" euler="0 0 7.134033318" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_43" type="box" pos="0.060697282 -0.040556627 0.006" euler="0 0 7.264933011" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_44" type="box" pos="0.065471710 -0.032287074 0.006" euler="0 0 7.395832705" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_45" type="box" pos="0.069125899 -0.023465081 0.006" euler="0 0 7.526732399" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_46" type="box" pos="0.071597325 -0.014241594 0.006" euler="0 0 7.657632093" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+      <geom name="plate_rim_47" type="box" pos="0.072843701 -0.004774428 0.006" euler="0 0 7.788531787" size="0.0049 0.003 0.003" rgba="0.96 0.95 0.90 0" group="3" contype="4" conaffinity="4" />
+    </body>
+    <body name="gripper_mount" pos="-0.12 0 0.954" gravcomp="1">
+      <joint name="move_x_joint" type="slide" axis="1 0 0" range="-0.30 0.30" damping="5" armature="0.02" />
+      <joint name="move_y_joint" type="slide" axis="0 1 0" range="-0.30 0.30" damping="5" armature="0.02" />
+      <joint name="lift_joint" type="slide" axis="0 0 1" range="-0.02 0.32" damping="10" armature="0.02" />
+      <body name="2f85_base" quat="0 1 0 0" childclass="2f85">
+        <geom class="visual2" mesh="base_mount" material="black" />
+        <geom class="collision2" mesh="base_mount" />
+        <body name="gripper_base" pos="0 0 0.0038" quat="1 0 0 -1">
+          <inertial mass="0.777441" pos="0 -2.70394e-05 0.0354675" quat="1 -0.00152849 0 0" diaginertia="0.000260285 0.000225381 0.000152708" />
+          <geom class="visual2" mesh="base" material="black" />
+          <geom class="collision2" mesh="base" />
+          <site name="pinch" pos="0 0 0.145" type="sphere" group="5" rgba="0.9 0.9 0.9 1" size="0.005" />
+          <body name="right_driver" pos="0 0.0306011 0.054904">
+            <inertial mass="0.00899563" pos="2.96931e-12 0.0177547 0.00107314" quat="0.681301 0.732003 0 0" diaginertia="1.72352e-06 1.60906e-06 3.22006e-07" />
+            <joint name="right_driver_joint" class="driver" />
+            <geom class="visual2" mesh="driver" material="gray" />
+            <geom class="collision2" mesh="driver" />
+            <body name="right_coupler" pos="0 0.0315 -0.0041">
+              <inertial mass="0.0140974" pos="0 0.00301209 0.0232175" quat="0.705636 -0.0455904 0.0455904 0.705636" diaginertia="4.16206e-06 3.52216e-06 8.88131e-07" />
+              <joint name="right_coupler_joint" class="coupler" />
+              <geom class="visual2" mesh="coupler" material="black" />
+              <geom class="collision2" mesh="coupler" />
+            </body>
+          </body>
+          <body name="right_spring_link" pos="0 0.0132 0.0609">
+            <inertial mass="0.0221642" pos="-8.65005e-09 0.0181624 0.0212658" quat="0.663403 -0.244737 0.244737 0.663403" diaginertia="8.96853e-06 6.71733e-06 2.63931e-06" />
+            <joint name="right_spring_link_joint" class="spring_link" />
+            <geom class="visual2" mesh="spring_link" material="black" />
+            <geom class="collision2" mesh="spring_link" />
+            <body name="right_follower" pos="0 0.055 0.0375">
+              <inertial mass="0.0125222" pos="0 -0.011046 0.0124786" quat="1 0.1664 0 0" diaginertia="2.67415e-06 2.4559e-06 6.02031e-07" />
+              <joint name="right_follower_joint" class="follower" />
+              <geom class="visual2" mesh="follower" material="black" />
+              <geom class="collision2" mesh="follower" />
+              <body name="right_finger" pos="0.014 -0.016046172 0.018608319" xyaxes="0 -0.012217001 0.999925370 -1 0 0">
+                <geom name="right_finger_tip" class="visual2" mesh="gripper_end" material="metal" />
+                <geom class="visual2" mesh="gripper_end" />
+                <body name="right_finger_pad" pos="0 0 0">
+                  <geom name="right_silicone_visual" type="mesh" mesh="silicone" mass="0" contype="0" conaffinity="0" group="0" rgba="0.06 0.06 0.07 1" />
+                  <geom name="right_finger_silicone" type="mesh" mesh="silicone_hull" mass="0.02" pos="0.0 0.0 -0.01" euler="0 -0.05 0" contype="2" conaffinity="2" rgba="0.10 0.10 0.12 1" group="3" />
+                  <site name="right_tactile_site" pos="0.0372 0.014386 0.008639" xyaxes="0.042705 0.000016 0.999088 0 1 -0.000016" size="0.001" group="5" />
+                </body>
+              </body>
+            </body>
+          </body>
+          <body name="left_driver" pos="0 -0.0306011 0.054904" quat="0 0 0 1">
+            <inertial mass="0.00899563" pos="0 0.0177547 0.00107314" quat="0.681301 0.732003 0 0" diaginertia="1.72352e-06 1.60906e-06 3.22006e-07" />
+            <joint name="left_driver_joint" class="driver" />
+            <geom class="visual2" mesh="driver" material="gray" />
+            <geom class="collision2" mesh="driver" />
+            <body name="left_coupler" pos="0 0.0315 -0.0041">
+              <inertial mass="0.0140974" pos="0 0.00301209 0.0232175" quat="0.705636 -0.0455904 0.0455904 0.705636" diaginertia="4.16206e-06 3.52216e-06 8.88131e-07" />
+              <joint name="left_coupler_joint" class="coupler" />
+              <geom class="visual2" mesh="coupler" material="black" />
+              <geom class="collision2" mesh="coupler" />
+            </body>
+          </body>
+          <body name="left_spring_link" pos="0 -0.0132 0.0609" quat="0 0 0 1">
+            <inertial mass="0.0221642" pos="-8.65005e-09 0.0181624 0.0212658" quat="0.663403 -0.244737 0.244737 0.663403" diaginertia="8.96853e-06 6.71733e-06 2.63931e-06" />
+            <joint name="left_spring_link_joint" class="spring_link" />
+            <geom class="visual2" mesh="spring_link" material="black" />
+            <geom class="collision2" mesh="spring_link" />
+            <body name="left_follower" pos="0 0.055 0.0375">
+              <inertial mass="0.0125222" pos="0 -0.011046 0.0124786" quat="1 0.1664 0 0" diaginertia="2.67415e-06 2.4559e-06 6.02031e-07" />
+              <joint name="left_follower_joint" class="follower" />
+              <geom class="visual2" mesh="follower" material="black" />
+              <geom class="collision2" mesh="follower" />
+              <body name="left_finger" pos="0.014 -0.015271377 0.018806880" xyaxes="0 -0.033155178 0.999450216 -1 0 0">
+                <geom name="left_finger_tip" class="visual2" mesh="gripper_end" material="metal" />
+                <geom class="visual2" mesh="gripper_end" />
+                <body name="left_finger_pad" pos="0 0 0">
+                  <geom name="left_silicone_visual" type="mesh" mesh="silicone" mass="0" contype="0" conaffinity="0" group="0" rgba="0.06 0.06 0.07 1" />
+                  <geom name="left_finger_silicone" type="mesh" mesh="silicone_hull" mass="0.02" pos="0.0 0.0 -0.01" euler="0 -0.05 0" contype="2" conaffinity="2" rgba="0.10 0.10 0.12 1" group="3" />
+                  <site name="left_tactile_site" pos="0.0372 0.014386 0.008639" xyaxes="0.042705 0.000016 0.999088 0 1 -0.000016" size="0.001" group="5" />
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    <flexcomp type="grid" name="sponge" dim="3" count="5 8 4" spacing="0.007 0.008 0.008" pos="-0.12 0 0.764" mass="0.025" radius="0.0015" rgba="0.85 0.72 0.25 0" group="3">
+      <contact selfcollide="none" contype="6" conaffinity="6" condim="4" friction="2.0 0.05 0.01" solref="0.004 1" solimp="0.95 0.99 0.001" />
+      <edge damping="0.005" equality="false" />
+      <elasticity young="25000" poisson="0.15" damping="0.002" />
+    </flexcomp>
+  </worldbody>
+  <deformable>
+    <skin name="sponge_skin" material="matsponge" vertex="-0.1355 -0.0295 0.7775 -0.1355 -0.02 0.7775 -0.1355 -0.012 0.7775 -0.1355 -0.004 0.7775 -0.1355 0.004 0.7775 -0.1355 0.012 0.7775 -0.1355 0.02 0.7775 -0.1355 0.0295 0.7775 -0.127 -0.0295 0.7775 -0.127 -0.02 0.7775 -0.127 -0.012 0.7775 -0.127 -0.004 0.7775 -0.127 0.004 0.7775 -0.127 0.012 0.7775 -0.127 0.02 0.7775 -0.127 0.0295 0.7775 -0.12 -0.0295 0.7775 -0.12 -0.02 0.7775 -0.12 -0.012 0.7775 -0.12 -0.004 0.7775 -0.12 0.004 0.7775 -0.12 0.012 0.7775 -0.12 0.02 0.7775 -0.12 0.0295 0.7775 -0.113 -0.0295 0.7775 -0.113 -0.02 0.7775 -0.113 -0.012 0.7775 -0.113 -0.004 0.7775 -0.113 0.004 0.7775 -0.113 0.012 0.7775 -0.113 0.02 0.7775 -0.113 0.0295 0.7775 -0.1045 -0.0295 0.7775 -0.1045 -0.02 0.7775 -0.1045 -0.012 0.7775 -0.1045 -0.004 0.7775 -0.1045 0.004 0.7775 -0.1045 0.012 0.7775 -0.1045 0.02 0.7775 -0.1045 0.0295 0.7775 -0.1355 -0.0295 0.7505 -0.1355 -0.02 0.7505 -0.1355 -0.012 0.7505 -0.1355 -0.004 0.7505 -0.1355 0.004 0.7505 -0.1355 0.012 0.7505 -0.1355 0.02 0.7505 -0.1355 0.0295 0.7505 -0.127 -0.0295 0.7505 -0.127 -0.02 0.7505 -0.127 -0.012 0.7505 -0.127 -0.004 0.7505 -0.127 0.004 0.7505 -0.127 0.012 0.7505 -0.127 0.02 0.7505 -0.127 0.0295 0.7505 -0.12 -0.0295 0.7505 -0.12 -0.02 0.7505 -0.12 -0.012 0.7505 -0.12 -0.004 0.7505 -0.12 0.004 0.7505 -0.12 0.012 0.7505 -0.12 0.02 0.7505 -0.12 0.0295 0.7505 -0.113 -0.0295 0.7505 -0.113 -0.02 0.7505 -0.113 -0.012 0.7505 -0.113 -0.004 0.7505 -0.113 0.004 0.7505 -0.113 0.012 0.7505 -0.113 0.02 0.7505 -0.113 0.0295 0.7505 -0.1045 -0.0295 0.7505 -0.1045 -0.02 0.7505 -0.1045 -0.012 0.7505 -0.1045 -0.004 0.7505 -0.1045 0.004 0.7505 -0.1045 0.012 0.7505 -0.1045 0.02 0.7505 -0.1045 0.0295 0.7505 -0.1355 0.0295 0.7505 -0.1355 0.0295 0.76 -0.1355 0.0295 0.768 -0.1355 0.0295 0.7775 -0.127 0.0295 0.7505 -0.127 0.0295 0.76 -0.127 0.0295 0.768 -0.127 0.0295 0.7775 -0.12 0.0295 0.7505 -0.12 0.0295 0.76 -0.12 0.0295 0.768 -0.12 0.0295 0.7775 -0.113 0.0295 0.7505 -0.113 0.0295 0.76 -0.113 0.0295 0.768 -0.113 0.0295 0.7775 -0.1045 0.0295 0.7505 -0.1045 0.0295 0.76 -0.1045 0.0295 0.768 -0.1045 0.0295 0.7775 -0.1355 -0.0295 0.7505 -0.1355 -0.0295 0.76 -0.1355 -0.0295 0.768 -0.1355 -0.0295 0.7775 -0.127 -0.0295 0.7505 -0.127 -0.0295 0.76 -0.127 -0.0295 0.768 -0.127 -0.0295 0.7775 -0.12 -0.0295 0.7505 -0.12 -0.0295 0.76 -0.12 -0.0295 0.768 -0.12 -0.0295 0.7775 -0.113 -0.0295 0.7505 -0.113 -0.0295 0.76 -0.113 -0.0295 0.768 -0.113 -0.0295 0.7775 -0.1045 -0.0295 0.7505 -0.1045 -0.0295 0.76 -0.1045 -0.0295 0.768 -0.1045 -0.0295 0.7775 -0.1045 -0.0295 0.7505 -0.1045 -0.0295 0.76 -0.1045 -0.0295 0.768 -0.1045 -0.0295 0.7775 -0.1045 -0.02 0.7505 -0.1045 -0.02 0.76 -0.1045 -0.02 0.768 -0.1045 -0.02 0.7775 -0.1045 -0.012 0.7505 -0.1045 -0.012 0.76 -0.1045 -0.012 0.768 -0.1045 -0.012 0.7775 -0.1045 -0.004 0.7505 -0.1045 -0.004 0.76 -0.1045 -0.004 0.768 -0.1045 -0.004 0.7775 -0.1045 0.004 0.7505 -0.1045 0.004 0.76 -0.1045 0.004 0.768 -0.1045 0.004 0.7775 -0.1045 0.012 0.7505 -0.1045 0.012 0.76 -0.1045 0.012 0.768 -0.1045 0.012 0.7775 -0.1045 0.02 0.7505 -0.1045 0.02 0.76 -0.1045 0.02 0.768 -0.1045 0.02 0.7775 -0.1045 0.0295 0.7505 -0.1045 0.0295 0.76 -0.1045 0.0295 0.768 -0.1045 0.0295 0.7775 -0.1355 -0.0295 0.7505 -0.1355 -0.0295 0.76 -0.1355 -0.0295 0.768 -0.1355 -0.0295 0.7775 -0.1355 -0.02 0.7505 -0.1355 -0.02 0.76 -0.1355 -0.02 0.768 -0.1355 -0.02 0.7775 -0.1355 -0.012 0.7505 -0.1355 -0.012 0.76 -0.1355 -0.012 0.768 -0.1355 -0.012 0.7775 -0.1355 -0.004 0.7505 -0.1355 -0.004 0.76 -0.1355 -0.004 0.768 -0.1355 -0.004 0.7775 -0.1355 0.004 0.7505 -0.1355 0.004 0.76 -0.1355 0.004 0.768 -0.1355 0.004 0.7775 -0.1355 0.012 0.7505 -0.1355 0.012 0.76 -0.1355 0.012 0.768 -0.1355 0.012 0.7775 -0.1355 0.02 0.7505 -0.1355 0.02 0.76 -0.1355 0.02 0.768 -0.1355 0.02 0.7775 -0.1355 0.0295 0.7505 -0.1355 0.0295 0.76 -0.1355 0.0295 0.768 -0.1355 0.0295 0.7775" texcoord="0.000000 0.000000 0.000000 0.306452 0.000000 0.564516 0.000000 0.822581 0.000000 1.080645 0.000000 1.338710 0.000000 1.596774 0.000000 1.903226 0.274194 0.000000 0.274194 0.306452 0.274194 0.564516 0.274194 0.822581 0.274194 1.080645 0.274194 1.338710 0.274194 1.596774 0.274194 1.903226 0.500000 0.000000 0.500000 0.306452 0.500000 0.564516 0.500000 0.822581 0.500000 1.080645 0.500000 1.338710 0.500000 1.596774 0.500000 1.903226 0.725806 0.000000 0.725806 0.306452 0.725806 0.564516 0.725806 0.822581 0.725806 1.080645 0.725806 1.338710 0.725806 1.596774 0.725806 1.903226 1.000000 0.000000 1.000000 0.306452 1.000000 0.564516 1.000000 0.822581 1.000000 1.080645 1.000000 1.338710 1.000000 1.596774 1.000000 1.903226 0.000000 0.000000 0.000000 0.306452 0.000000 0.564516 0.000000 0.822581 0.000000 1.080645 0.000000 1.338710 0.000000 1.596774 0.000000 1.903226 0.274194 0.000000 0.274194 0.306452 0.274194 0.564516 0.274194 0.822581 0.274194 1.080645 0.274194 1.338710 0.274194 1.596774 0.274194 1.903226 0.500000 0.000000 0.500000 0.306452 0.500000 0.564516 0.500000 0.822581 0.500000 1.080645 0.500000 1.338710 0.500000 1.596774 0.500000 1.903226 0.725806 0.000000 0.725806 0.306452 0.725806 0.564516 0.725806 0.822581 0.725806 1.080645 0.725806 1.338710 0.725806 1.596774 0.725806 1.903226 1.000000 0.000000 1.000000 0.306452 1.000000 0.564516 1.000000 0.822581 1.000000 1.080645 1.000000 1.338710 1.000000 1.596774 1.000000 1.903226 0.000000 0.000000 0.000000 0.306452 0.000000 0.564516 0.000000 0.870968 0.274194 0.000000 0.274194 0.306452 0.274194 0.564516 0.274194 0.870968 0.500000 0.000000 0.500000 0.306452 0.500000 0.564516 0.500000 0.870968 0.725806 0.000000 0.725806 0.306452 0.725806 0.564516 0.725806 0.870968 1.000000 0.000000 1.000000 0.306452 1.000000 0.564516 1.000000 0.870968 0.000000 0.000000 0.000000 0.306452 0.000000 0.564516 0.000000 0.870968 0.274194 0.000000 0.274194 0.306452 0.274194 0.564516 0.274194 0.870968 0.500000 0.000000 0.500000 0.306452 0.500000 0.564516 0.500000 0.870968 0.725806 0.000000 0.725806 0.306452 0.725806 0.564516 0.725806 0.870968 1.000000 0.000000 1.000000 0.306452 1.000000 0.564516 1.000000 0.870968 0.000000 0.000000 0.000000 0.306452 0.000000 0.564516 0.000000 0.870968 0.306452 0.000000 0.306452 0.306452 0.306452 0.564516 0.306452 0.870968 0.564516 0.000000 0.564516 0.306452 0.564516 0.564516 0.564516 0.870968 0.822581 0.000000 0.822581 0.306452 0.822581 0.564516 0.822581 0.870968 1.080645 0.000000 1.080645 0.306452 1.080645 0.564516 1.080645 0.870968 1.338710 0.000000 1.338710 0.306452 1.338710 0.564516 1.338710 0.870968 1.596774 0.000000 1.596774 0.306452 1.596774 0.564516 1.596774 0.870968 1.903226 0.000000 1.903226 0.306452 1.903226 0.564516 1.903226 0.870968 0.000000 0.000000 0.000000 0.306452 0.000000 0.564516 0.000000 0.870968 0.306452 0.000000 0.306452 0.306452 0.306452 0.564516 0.306452 0.870968 0.564516 0.000000 0.564516 0.306452 0.564516 0.564516 0.564516 0.870968 0.822581 0.000000 0.822581 0.306452 0.822581 0.564516 0.822581 0.870968 1.080645 0.000000 1.080645 0.306452 1.080645 0.564516 1.080645 0.870968 1.338710 0.000000 1.338710 0.306452 1.338710 0.564516 1.338710 0.870968 1.596774 0.000000 1.596774 0.306452 1.596774 0.564516 1.596774 0.870968 1.903226 0.000000 1.903226 0.306452 1.903226 0.564516 1.903226 0.870968" face="0 8 9 0 9 1 1 9 10 1 10 2 2 10 11 2 11 3 3 11 12 3 12 4 4 12 13 4 13 5 5 13 14 5 14 6 6 14 15 6 15 7 8 16 17 8 17 9 9 17 18 9 18 10 10 18 19 10 19 11 11 19 20 11 20 12 12 20 21 12 21 13 13 21 22 13 22 14 14 22 23 14 23 15 16 24 25 16 25 17 17 25 26 17 26 18 18 26 27 18 27 19 19 27 28 19 28 20 20 28 29 20 29 21 21 29 30 21 30 22 22 30 31 22 31 23 24 32 33 24 33 25 25 33 34 25 34 26 26 34 35 26 35 27 27 35 36 27 36 28 28 36 37 28 37 29 29 37 38 29 38 30 30 38 39 30 39 31 40 49 48 40 41 49 41 50 49 41 42 50 42 51 50 42 43 51 43 52 51 43 44 52 44 53 52 44 45 53 45 54 53 45 46 54 46 55 54 46 47 55 48 57 56 48 49 57 49 58 57 49 50 58 50 59 58 50 51 59 51 60 59 51 52 60 52 61 60 52 53 61 53 62 61 53 54 62 54 63 62 54 55 63 56 65 64 56 57 65 57 66 65 57 58 66 58 67 66 58 59 67 59 68 67 59 60 68 60 69 68 60 61 69 61 70 69 61 62 70 62 71 70 62 63 71 64 73 72 64 65 73 65 74 73 65 66 74 66 75 74 66 67 75 67 76 75 67 68 76 68 77 76 68 69 77 69 78 77 69 70 78 70 79 78 70 71 79 80 85 84 80 81 85 81 86 85 81 82 86 82 87 86 82 83 87 84 89 88 84 85 89 85 90 89 85 86 90 86 91 90 86 87 91 88 93 92 88 89 93 89 94 93 89 90 94 90 95 94 90 91 95 92 97 96 92 93 97 93 98 97 93 94 98 94 99 98 94 95 99 100 104 105 100 105 101 101 105 106 101 106 102 102 106 107 102 107 103 104 108 109 104 109 105 105 109 110 105 110 106 106 110 111 106 111 107 108 112 113 108 113 109 109 113 114 109 114 110 110 114 115 110 115 111 112 116 117 112 117 113 113 117 118 113 118 114 114 118 119 114 119 115 120 124 125 120 125 121 121 125 126 121 126 122 122 126 127 122 127 123 124 128 129 124 129 125 125 129 130 125 130 126 126 130 131 126 131 127 128 132 133 128 133 129 129 133 134 129 134 130 130 134 135 130 135 131 132 136 137 132 137 133 133 137 138 133 138 134 134 138 139 134 139 135 136 140 141 136 141 137 137 141 142 137 142 138 138 142 143 138 143 139 140 144 145 140 145 141 141 145 146 141 146 142 142 146 147 142 147 143 144 148 149 144 149 145 145 149 150 145 150 146 146 150 151 146 151 147 152 157 156 152 153 157 153 158 157 153 154 158 154 159 158 154 155 159 156 161 160 156 157 161 157 162 161 157 158 162 158 163 162 158 159 163 160 165 164 160 161 165 161 166 165 161 162 166 162 167 166 162 163 167 164 169 168 164 165 169 165 170 169 165 166 170 166 171 170 166 167 171 168 173 172 168 169 173 169 174 173 169 170 174 170 175 174 170 171 175 172 177 176 172 173 177 173 178 177 173 174 178 174 179 178 174 175 179 176 181 180 176 177 181 177 182 181 177 178 182 178 183 182 178 179 183">
+      <bone body="sponge_0" bindpos="-0.134 -0.028 0.752" bindquat="1 0 0 0" vertid="40 100 152" vertweight="1 1 1" />
+      <bone body="sponge_1" bindpos="-0.134 -0.028 0.76" bindquat="1 0 0 0" vertid="101 153" vertweight="1 1" />
+      <bone body="sponge_2" bindpos="-0.134 -0.028 0.768" bindquat="1 0 0 0" vertid="102 154" vertweight="1 1" />
+      <bone body="sponge_3" bindpos="-0.134 -0.028 0.776" bindquat="1 0 0 0" vertid="0 103 155" vertweight="1 1 1" />
+      <bone body="sponge_4" bindpos="-0.134 -0.02 0.752" bindquat="1 0 0 0" vertid="41 156" vertweight="1 1" />
+      <bone body="sponge_5" bindpos="-0.134 -0.02 0.76" bindquat="1 0 0 0" vertid="157" vertweight="1" />
+      <bone body="sponge_6" bindpos="-0.134 -0.02 0.768" bindquat="1 0 0 0" vertid="158" vertweight="1" />
+      <bone body="sponge_7" bindpos="-0.134 -0.02 0.776" bindquat="1 0 0 0" vertid="1 159" vertweight="1 1" />
+      <bone body="sponge_8" bindpos="-0.134 -0.012 0.752" bindquat="1 0 0 0" vertid="42 160" vertweight="1 1" />
+      <bone body="sponge_9" bindpos="-0.134 -0.012 0.76" bindquat="1 0 0 0" vertid="161" vertweight="1" />
+      <bone body="sponge_10" bindpos="-0.134 -0.012 0.768" bindquat="1 0 0 0" vertid="162" vertweight="1" />
+      <bone body="sponge_11" bindpos="-0.134 -0.012 0.776" bindquat="1 0 0 0" vertid="2 163" vertweight="1 1" />
+      <bone body="sponge_12" bindpos="-0.134 -0.004 0.752" bindquat="1 0 0 0" vertid="43 164" vertweight="1 1" />
+      <bone body="sponge_13" bindpos="-0.134 -0.004 0.76" bindquat="1 0 0 0" vertid="165" vertweight="1" />
+      <bone body="sponge_14" bindpos="-0.134 -0.004 0.768" bindquat="1 0 0 0" vertid="166" vertweight="1" />
+      <bone body="sponge_15" bindpos="-0.134 -0.004 0.776" bindquat="1 0 0 0" vertid="3 167" vertweight="1 1" />
+      <bone body="sponge_16" bindpos="-0.134 0.004 0.752" bindquat="1 0 0 0" vertid="44 168" vertweight="1 1" />
+      <bone body="sponge_17" bindpos="-0.134 0.004 0.76" bindquat="1 0 0 0" vertid="169" vertweight="1" />
+      <bone body="sponge_18" bindpos="-0.134 0.004 0.768" bindquat="1 0 0 0" vertid="170" vertweight="1" />
+      <bone body="sponge_19" bindpos="-0.134 0.004 0.776" bindquat="1 0 0 0" vertid="4 171" vertweight="1 1" />
+      <bone body="sponge_20" bindpos="-0.134 0.012 0.752" bindquat="1 0 0 0" vertid="45 172" vertweight="1 1" />
+      <bone body="sponge_21" bindpos="-0.134 0.012 0.76" bindquat="1 0 0 0" vertid="173" vertweight="1" />
+      <bone body="sponge_22" bindpos="-0.134 0.012 0.768" bindquat="1 0 0 0" vertid="174" vertweight="1" />
+      <bone body="sponge_23" bindpos="-0.134 0.012 0.776" bindquat="1 0 0 0" vertid="5 175" vertweight="1 1" />
+      <bone body="sponge_24" bindpos="-0.134 0.02 0.752" bindquat="1 0 0 0" vertid="46 176" vertweight="1 1" />
+      <bone body="sponge_25" bindpos="-0.134 0.02 0.76" bindquat="1 0 0 0" vertid="177" vertweight="1" />
+      <bone body="sponge_26" bindpos="-0.134 0.02 0.768" bindquat="1 0 0 0" vertid="178" vertweight="1" />
+      <bone body="sponge_27" bindpos="-0.134 0.02 0.776" bindquat="1 0 0 0" vertid="6 179" vertweight="1 1" />
+      <bone body="sponge_28" bindpos="-0.134 0.028 0.752" bindquat="1 0 0 0" vertid="47 80 180" vertweight="1 1 1" />
+      <bone body="sponge_29" bindpos="-0.134 0.028 0.76" bindquat="1 0 0 0" vertid="81 181" vertweight="1 1" />
+      <bone body="sponge_30" bindpos="-0.134 0.028 0.768" bindquat="1 0 0 0" vertid="82 182" vertweight="1 1" />
+      <bone body="sponge_31" bindpos="-0.134 0.028 0.776" bindquat="1 0 0 0" vertid="7 83 183" vertweight="1 1 1" />
+      <bone body="sponge_32" bindpos="-0.127 -0.028 0.752" bindquat="1 0 0 0" vertid="48 104" vertweight="1 1" />
+      <bone body="sponge_33" bindpos="-0.127 -0.028 0.76" bindquat="1 0 0 0" vertid="105" vertweight="1" />
+      <bone body="sponge_34" bindpos="-0.127 -0.028 0.768" bindquat="1 0 0 0" vertid="106" vertweight="1" />
+      <bone body="sponge_35" bindpos="-0.127 -0.028 0.776" bindquat="1 0 0 0" vertid="8 107" vertweight="1 1" />
+      <bone body="sponge_36" bindpos="-0.127 -0.02 0.752" bindquat="1 0 0 0" vertid="49" vertweight="1" />
+      <bone body="sponge_39" bindpos="-0.127 -0.02 0.776" bindquat="1 0 0 0" vertid="9" vertweight="1" />
+      <bone body="sponge_40" bindpos="-0.127 -0.012 0.752" bindquat="1 0 0 0" vertid="50" vertweight="1" />
+      <bone body="sponge_43" bindpos="-0.127 -0.012 0.776" bindquat="1 0 0 0" vertid="10" vertweight="1" />
+      <bone body="sponge_44" bindpos="-0.127 -0.004 0.752" bindquat="1 0 0 0" vertid="51" vertweight="1" />
+      <bone body="sponge_47" bindpos="-0.127 -0.004 0.776" bindquat="1 0 0 0" vertid="11" vertweight="1" />
+      <bone body="sponge_48" bindpos="-0.127 0.004 0.752" bindquat="1 0 0 0" vertid="52" vertweight="1" />
+      <bone body="sponge_51" bindpos="-0.127 0.004 0.776" bindquat="1 0 0 0" vertid="12" vertweight="1" />
+      <bone body="sponge_52" bindpos="-0.127 0.012 0.752" bindquat="1 0 0 0" vertid="53" vertweight="1" />
+      <bone body="sponge_55" bindpos="-0.127 0.012 0.776" bindquat="1 0 0 0" vertid="13" vertweight="1" />
+      <bone body="sponge_56" bindpos="-0.127 0.02 0.752" bindquat="1 0 0 0" vertid="54" vertweight="1" />
+      <bone body="sponge_59" bindpos="-0.127 0.02 0.776" bindquat="1 0 0 0" vertid="14" vertweight="1" />
+      <bone body="sponge_60" bindpos="-0.127 0.028 0.752" bindquat="1 0 0 0" vertid="55 84" vertweight="1 1" />
+      <bone body="sponge_61" bindpos="-0.127 0.028 0.76" bindquat="1 0 0 0" vertid="85" vertweight="1" />
+      <bone body="sponge_62" bindpos="-0.127 0.028 0.768" bindquat="1 0 0 0" vertid="86" vertweight="1" />
+      <bone body="sponge_63" bindpos="-0.127 0.028 0.776" bindquat="1 0 0 0" vertid="15 87" vertweight="1 1" />
+      <bone body="sponge_64" bindpos="-0.12 -0.028 0.752" bindquat="1 0 0 0" vertid="56 108" vertweight="1 1" />
+      <bone body="sponge_65" bindpos="-0.12 -0.028 0.76" bindquat="1 0 0 0" vertid="109" vertweight="1" />
+      <bone body="sponge_66" bindpos="-0.12 -0.028 0.768" bindquat="1 0 0 0" vertid="110" vertweight="1" />
+      <bone body="sponge_67" bindpos="-0.12 -0.028 0.776" bindquat="1 0 0 0" vertid="16 111" vertweight="1 1" />
+      <bone body="sponge_68" bindpos="-0.12 -0.02 0.752" bindquat="1 0 0 0" vertid="57" vertweight="1" />
+      <bone body="sponge_71" bindpos="-0.12 -0.02 0.776" bindquat="1 0 0 0" vertid="17" vertweight="1" />
+      <bone body="sponge_72" bindpos="-0.12 -0.012 0.752" bindquat="1 0 0 0" vertid="58" vertweight="1" />
+      <bone body="sponge_75" bindpos="-0.12 -0.012 0.776" bindquat="1 0 0 0" vertid="18" vertweight="1" />
+      <bone body="sponge_76" bindpos="-0.12 -0.004 0.752" bindquat="1 0 0 0" vertid="59" vertweight="1" />
+      <bone body="sponge_79" bindpos="-0.12 -0.004 0.776" bindquat="1 0 0 0" vertid="19" vertweight="1" />
+      <bone body="sponge_80" bindpos="-0.12 0.004 0.752" bindquat="1 0 0 0" vertid="60" vertweight="1" />
+      <bone body="sponge_83" bindpos="-0.12 0.004 0.776" bindquat="1 0 0 0" vertid="20" vertweight="1" />
+      <bone body="sponge_84" bindpos="-0.12 0.012 0.752" bindquat="1 0 0 0" vertid="61" vertweight="1" />
+      <bone body="sponge_87" bindpos="-0.12 0.012 0.776" bindquat="1 0 0 0" vertid="21" vertweight="1" />
+      <bone body="sponge_88" bindpos="-0.12 0.02 0.752" bindquat="1 0 0 0" vertid="62" vertweight="1" />
+      <bone body="sponge_91" bindpos="-0.12 0.02 0.776" bindquat="1 0 0 0" vertid="22" vertweight="1" />
+      <bone body="sponge_92" bindpos="-0.12 0.028 0.752" bindquat="1 0 0 0" vertid="63 88" vertweight="1 1" />
+      <bone body="sponge_93" bindpos="-0.12 0.028 0.76" bindquat="1 0 0 0" vertid="89" vertweight="1" />
+      <bone body="sponge_94" bindpos="-0.12 0.028 0.768" bindquat="1 0 0 0" vertid="90" vertweight="1" />
+      <bone body="sponge_95" bindpos="-0.12 0.028 0.776" bindquat="1 0 0 0" vertid="23 91" vertweight="1 1" />
+      <bone body="sponge_96" bindpos="-0.113 -0.028 0.752" bindquat="1 0 0 0" vertid="64 112" vertweight="1 1" />
+      <bone body="sponge_97" bindpos="-0.113 -0.028 0.76" bindquat="1 0 0 0" vertid="113" vertweight="1" />
+      <bone body="sponge_98" bindpos="-0.113 -0.028 0.768" bindquat="1 0 0 0" vertid="114" vertweight="1" />
+      <bone body="sponge_99" bindpos="-0.113 -0.028 0.776" bindquat="1 0 0 0" vertid="24 115" vertweight="1 1" />
+      <bone body="sponge_100" bindpos="-0.113 -0.02 0.752" bindquat="1 0 0 0" vertid="65" vertweight="1" />
+      <bone body="sponge_103" bindpos="-0.113 -0.02 0.776" bindquat="1 0 0 0" vertid="25" vertweight="1" />
+      <bone body="sponge_104" bindpos="-0.113 -0.012 0.752" bindquat="1 0 0 0" vertid="66" vertweight="1" />
+      <bone body="sponge_107" bindpos="-0.113 -0.012 0.776" bindquat="1 0 0 0" vertid="26" vertweight="1" />
+      <bone body="sponge_108" bindpos="-0.113 -0.004 0.752" bindquat="1 0 0 0" vertid="67" vertweight="1" />
+      <bone body="sponge_111" bindpos="-0.113 -0.004 0.776" bindquat="1 0 0 0" vertid="27" vertweight="1" />
+      <bone body="sponge_112" bindpos="-0.113 0.004 0.752" bindquat="1 0 0 0" vertid="68" vertweight="1" />
+      <bone body="sponge_115" bindpos="-0.113 0.004 0.776" bindquat="1 0 0 0" vertid="28" vertweight="1" />
+      <bone body="sponge_116" bindpos="-0.113 0.012 0.752" bindquat="1 0 0 0" vertid="69" vertweight="1" />
+      <bone body="sponge_119" bindpos="-0.113 0.012 0.776" bindquat="1 0 0 0" vertid="29" vertweight="1" />
+      <bone body="sponge_120" bindpos="-0.113 0.02 0.752" bindquat="1 0 0 0" vertid="70" vertweight="1" />
+      <bone body="sponge_123" bindpos="-0.113 0.02 0.776" bindquat="1 0 0 0" vertid="30" vertweight="1" />
+      <bone body="sponge_124" bindpos="-0.113 0.028 0.752" bindquat="1 0 0 0" vertid="71 92" vertweight="1 1" />
+      <bone body="sponge_125" bindpos="-0.113 0.028 0.76" bindquat="1 0 0 0" vertid="93" vertweight="1" />
+      <bone body="sponge_126" bindpos="-0.113 0.028 0.768" bindquat="1 0 0 0" vertid="94" vertweight="1" />
+      <bone body="sponge_127" bindpos="-0.113 0.028 0.776" bindquat="1 0 0 0" vertid="31 95" vertweight="1 1" />
+      <bone body="sponge_128" bindpos="-0.106 -0.028 0.752" bindquat="1 0 0 0" vertid="72 116 120" vertweight="1 1 1" />
+      <bone body="sponge_129" bindpos="-0.106 -0.028 0.76" bindquat="1 0 0 0" vertid="117 121" vertweight="1 1" />
+      <bone body="sponge_130" bindpos="-0.106 -0.028 0.768" bindquat="1 0 0 0" vertid="118 122" vertweight="1 1" />
+      <bone body="sponge_131" bindpos="-0.106 -0.028 0.776" bindquat="1 0 0 0" vertid="32 119 123" vertweight="1 1 1" />
+      <bone body="sponge_132" bindpos="-0.106 -0.02 0.752" bindquat="1 0 0 0" vertid="73 124" vertweight="1 1" />
+      <bone body="sponge_133" bindpos="-0.106 -0.02 0.76" bindquat="1 0 0 0" vertid="125" vertweight="1" />
+      <bone body="sponge_134" bindpos="-0.106 -0.02 0.768" bindquat="1 0 0 0" vertid="126" vertweight="1" />
+      <bone body="sponge_135" bindpos="-0.106 -0.02 0.776" bindquat="1 0 0 0" vertid="33 127" vertweight="1 1" />
+      <bone body="sponge_136" bindpos="-0.106 -0.012 0.752" bindquat="1 0 0 0" vertid="74 128" vertweight="1 1" />
+      <bone body="sponge_137" bindpos="-0.106 -0.012 0.76" bindquat="1 0 0 0" vertid="129" vertweight="1" />
+      <bone body="sponge_138" bindpos="-0.106 -0.012 0.768" bindquat="1 0 0 0" vertid="130" vertweight="1" />
+      <bone body="sponge_139" bindpos="-0.106 -0.012 0.776" bindquat="1 0 0 0" vertid="34 131" vertweight="1 1" />
+      <bone body="sponge_140" bindpos="-0.106 -0.004 0.752" bindquat="1 0 0 0" vertid="75 132" vertweight="1 1" />
+      <bone body="sponge_141" bindpos="-0.106 -0.004 0.76" bindquat="1 0 0 0" vertid="133" vertweight="1" />
+      <bone body="sponge_142" bindpos="-0.106 -0.004 0.768" bindquat="1 0 0 0" vertid="134" vertweight="1" />
+      <bone body="sponge_143" bindpos="-0.106 -0.004 0.776" bindquat="1 0 0 0" vertid="35 135" vertweight="1 1" />
+      <bone body="sponge_144" bindpos="-0.106 0.004 0.752" bindquat="1 0 0 0" vertid="76 136" vertweight="1 1" />
+      <bone body="sponge_145" bindpos="-0.106 0.004 0.76" bindquat="1 0 0 0" vertid="137" vertweight="1" />
+      <bone body="sponge_146" bindpos="-0.106 0.004 0.768" bindquat="1 0 0 0" vertid="138" vertweight="1" />
+      <bone body="sponge_147" bindpos="-0.106 0.004 0.776" bindquat="1 0 0 0" vertid="36 139" vertweight="1 1" />
+      <bone body="sponge_148" bindpos="-0.106 0.012 0.752" bindquat="1 0 0 0" vertid="77 140" vertweight="1 1" />
+      <bone body="sponge_149" bindpos="-0.106 0.012 0.76" bindquat="1 0 0 0" vertid="141" vertweight="1" />
+      <bone body="sponge_150" bindpos="-0.106 0.012 0.768" bindquat="1 0 0 0" vertid="142" vertweight="1" />
+      <bone body="sponge_151" bindpos="-0.106 0.012 0.776" bindquat="1 0 0 0" vertid="37 143" vertweight="1 1" />
+      <bone body="sponge_152" bindpos="-0.106 0.02 0.752" bindquat="1 0 0 0" vertid="78 144" vertweight="1 1" />
+      <bone body="sponge_153" bindpos="-0.106 0.02 0.76" bindquat="1 0 0 0" vertid="145" vertweight="1" />
+      <bone body="sponge_154" bindpos="-0.106 0.02 0.768" bindquat="1 0 0 0" vertid="146" vertweight="1" />
+      <bone body="sponge_155" bindpos="-0.106 0.02 0.776" bindquat="1 0 0 0" vertid="38 147" vertweight="1 1" />
+      <bone body="sponge_156" bindpos="-0.106 0.028 0.752" bindquat="1 0 0 0" vertid="79 96 148" vertweight="1 1 1" />
+      <bone body="sponge_157" bindpos="-0.106 0.028 0.76" bindquat="1 0 0 0" vertid="97 149" vertweight="1 1" />
+      <bone body="sponge_158" bindpos="-0.106 0.028 0.768" bindquat="1 0 0 0" vertid="98 150" vertweight="1 1" />
+      <bone body="sponge_159" bindpos="-0.106 0.028 0.776" bindquat="1 0 0 0" vertid="39 99 151" vertweight="1 1 1" />
+    </skin>
+  </deformable>
+  <contact>
+    <exclude body1="gripper_base" body2="left_driver" />
+    <exclude body1="gripper_base" body2="right_driver" />
+    <exclude body1="gripper_base" body2="left_spring_link" />
+    <exclude body1="gripper_base" body2="right_spring_link" />
+    <exclude body1="right_coupler" body2="right_follower" />
+    <exclude body1="left_coupler" body2="left_follower" />
+    <exclude body1="left_finger" body2="right_finger" />
+    <exclude body1="left_finger_pad" body2="right_finger_pad" />
+    <exclude body1="left_finger" body2="right_finger_pad" />
+    <exclude body1="right_finger" body2="left_finger_pad" />
+  </contact>
+  <tendon>
+    <fixed name="split">
+      <joint joint="right_driver_joint" coef="0.5" />
+      <joint joint="left_driver_joint" coef="0.5" />
+    </fixed>
+  </tendon>
+  <equality>
+    <connect anchor="0 0 0" body1="right_follower" body2="right_coupler" solimp="0.95 0.99 0.001" solref="0.005 1" />
+    <connect anchor="0 0 0" body1="left_follower" body2="left_coupler" solimp="0.95 0.99 0.001" solref="0.005 1" />
+    <joint joint1="right_driver_joint" joint2="left_driver_joint" polycoef="0 1 0 0 0" solimp="0.95 0.99 0.001" solref="0.005 1" />
+  </equality>
+  <actuator>
+    <general class="2f85" name="fingers_actuator" tendon="split" forcerange="-1 1" ctrlrange="0 255" gainprm="0.3137255 0 0" biasprm="0 -100 -10" />
+    <position name="lift_actuator" joint="lift_joint" ctrlrange="-0.02 0.32" kp="800" kv="80" forcerange="-80 80" />
+    <position name="move_x_actuator" joint="move_x_joint" ctrlrange="-0.30 0.30" kp="2000" kv="120" forcerange="-150 150" />
+    <position name="move_y_actuator" joint="move_y_joint" ctrlrange="-0.30 0.30" kp="2000" kv="120" forcerange="-150 150" />
+  </actuator>
+  <sensor>
+    <plugin name="right_finger_tactile" plugin="tip.tactile.universa" objtype="site" objname="right_tactile_site">
+      <config key="full_scale" value="5.0" />
+      <config key="accuracy" value="0" />
+      <config key="repeatability" value="0" />
+      <config key="hysteresis_loop" value="0" />
+      <config key="seed" value="42" />
+      <config key="trigger_force" value="0.005" />
+    </plugin>
+    <plugin name="left_finger_tactile" plugin="tip.tactile.universa" objtype="site" objname="left_tactile_site">
+      <config key="full_scale" value="5.0" />
+      <config key="accuracy" value="0" />
+      <config key="repeatability" value="0" />
+      <config key="hysteresis_loop" value="0" />
+      <config key="seed" value="42" />
+      <config key="trigger_force" value="0.005" />
+    </plugin>
+  </sensor>
+</mujoco>
